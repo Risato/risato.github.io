@@ -26,7 +26,12 @@
       <p>Look here for more information about <a href='http://forestrycamp.berkeley.edu/'>UC Berkeley's Forestry Camp Program</a>.</p>
        -->
       <div id='table-container'></div>
-      <iframe name='photo-viewer' id='photo-viewer' title='Camp photos' style='display:none; width:100%; height:800px; border:0; margin-top:20px;'></iframe>
+      <div id='photo-viewer' style='display:none; text-align:center; margin:20px 0;'>
+        <img id='photo-viewer-img' alt='Camp photo' title='Click to enlarge' onclick='popOut()' style='max-width:100%; max-height:80vh; cursor:zoom-in;'>
+      </div>
+      <div id='photo-popout' onclick='closePopOut()' style='display:none; position:fixed; top:0; right:0; bottom:0; left:0; z-index:1000; background:rgba(0,0,0,0.9); cursor:zoom-out; align-items:center; justify-content:center; padding:20px;'>
+        <img id='photo-popout-img' alt='Camp photo, enlarged' style='max-width:100%; max-height:100%;'>
+      </div>
 
     </div><!-- /.container -->
 
@@ -48,14 +53,23 @@
 
 
  <script>
-  function showViewer(){
+  function showViewer(link){
     var viewer = document.getElementById('photo-viewer');
+    document.getElementById('photo-viewer-img').src = link;
     viewer.style.display = 'block';
     viewer.scrollIntoView();
   }
+  function popOut(){
+    document.getElementById('photo-popout-img').src = document.getElementById('photo-viewer-img').src;
+    document.getElementById('photo-popout').style.display = 'flex';
+  }
+  function closePopOut(){
+    document.getElementById('photo-popout').style.display = 'none';
+  }
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closePopOut(); });
   function format_link(link){
     if (link)
-      return "<a href='" + link + "' target='photo-viewer' onclick='showViewer()'>" + "<div style='height:100%;width:100%'>"+"Camp Photos</div></a>";
+      return "<a href='" + link + "' onclick='showViewer(this.href); return false;'>" + "<div style='height:100%;width:100%'>"+"Camp Photos</div></a>";
     else
       return "";
   }
@@ -73,7 +87,7 @@
         element: 'table-container', 
         allow_download: false,
         csv_options: {separator: ','},
-        datatables_options: {"paging": true},
+        datatables_options: {"paging": true, "order": [[2, "desc"], [1, "asc"]]},
         custom_formatting: [[3, format_link]]
       });
     });
