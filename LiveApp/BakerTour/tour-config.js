@@ -12,7 +12,6 @@
 var viewer = pannellum.viewer('panorama', {
     "default": {
         "firstScene": "fire-circle",
-        "author": "",
         "type": "equirectangular",
         "sceneFadeDuration": 1000,
         "hfov": 85,
