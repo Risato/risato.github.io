@@ -29,8 +29,9 @@
       <div id='photo-viewer' style='display:none; text-align:center; margin:20px 0;'>
         <img id='photo-viewer-img' alt='Camp photo' title='Click to enlarge' onclick='popOut()' style='max-width:100%; max-height:80vh; cursor:zoom-in;'>
       </div>
-      <div id='photo-popout' onclick='closePopOut()' style='display:none; position:fixed; top:0; right:0; bottom:0; left:0; z-index:1000; background:rgba(0,0,0,0.9); cursor:zoom-out; align-items:center; justify-content:center; padding:20px;'>
-        <img id='photo-popout-img' alt='Camp photo, enlarged' style='max-width:100%; max-height:100%;'>
+      <div id='photo-popout' onclick='closePopOut()' style='display:none; position:fixed; top:0; right:0; bottom:0; left:0; z-index:1000; background:rgba(0,0,0,0.9); cursor:zoom-out; overflow:auto; padding:20px;'>
+        <button type='button' onclick='closePopOut()' aria-label='Close' title='Close' style='position:fixed; top:10px; right:18px; z-index:1001; background:none; border:0; color:#fff; font-size:44px; line-height:1; cursor:pointer;'>&times;</button>
+        <img id='photo-popout-img' alt='Camp photo, enlarged' onclick='zoomPhoto(event)' style='margin:auto; max-width:100%; max-height:100%; cursor:zoom-in;'>
       </div>
 
     </div><!-- /.container -->
@@ -57,7 +58,6 @@
     var viewer = document.getElementById('photo-viewer');
     document.getElementById('photo-viewer-img').src = link;
     viewer.style.display = 'block';
-    viewer.scrollIntoView();
   }
   function popOut(){
     document.getElementById('photo-popout-img').src = document.getElementById('photo-viewer-img').src;
