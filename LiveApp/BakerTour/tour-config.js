@@ -12,7 +12,7 @@
 var viewer = pannellum.viewer('panorama', {
     "default": {
         "firstScene": "fire-circle",
-        "author": "R. Satomi",
+        "author": "",
         "type": "equirectangular",
         "sceneFadeDuration": 1000,
         "hfov": 85,
