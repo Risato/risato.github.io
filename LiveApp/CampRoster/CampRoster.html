@@ -80,6 +80,7 @@
     .then(function (data) {
       var workbook = XLSX.read(data, {type: 'array'});
       var sheet = workbook.Sheets[workbook.SheetNames[0]];
+      sheet['!ref'] = sheet['!ref'].replace(/:[A-Z]+/, ':E');   // read only columns A-E
       var csv = XLSX.utils.sheet_to_csv(sheet, {blankrows: false});
 
       CsvToHtmlTable.init({
