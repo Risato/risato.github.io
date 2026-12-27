@@ -5,115 +5,129 @@ permalink: /projects/
 author_profile: true
 ---
 I dabble with various data service projects for professional and student organizations to overengineer solutions to simple problems.
-<table style="border:0">
-  <tr>
-    <td width="200px" height="200px">
-      <a href="https://ucanr.edu/site/woody-biomass-utilization/california-forest-products-and-biomass-power-plant-map">
-        <img class="crop" src="/images/Projects/woodmap.jpg" alt="Biomass Map">
-      </a>
-    </td>
-    <td>
-      <h2>Interactive Leaflet Web Map </h2>
-      Interactive web mapping visualization of woody biomass facilities. Includes a wide array of information regarding wood biomass utilization and capacity in the State of California. Archival  <a href="/LiveApp/BiomassMap/Public.html">leaflet and javascript web map</a> containing layers for a more intuitive user experience.
-    </td>
-    <td width="200px" height="200px">
-      <a style="text-decoration: none" href="https://ucanr.edu/site/western-sierra-forestry-natural-resources/grazing">
-        <img class="crop" src="/images/Projects/grazing.jpg" alt="Grazing">
-      </a>
-    </td>
-    <td>
+
+
+<style>
+  /* Projects: each card has the whole photo on the left and text on the right.
+     One column on phones, two columns on wider screens. */
+  .project-grid { display: grid; grid-template-columns: 1fr; gap: 1.5em; margin-top: 1em; }
+  .project { display: flex; gap: 1em; align-items: flex-start; }
+  .project h2 { margin-top: 0; font-size: 1.1em; }
+  .project p { margin: 0 0 0.5em; font-size: 0.9em; }
+  .project__thumb { flex: 0 0 35%; max-width: 180px; border-radius: 4px; overflow: hidden; }
+  .project__thumb img { width: 100%; height: auto; display: block; }   /* whole photo, never cropped or stretched */
+  .project__thumb--text { display: flex; align-items: center; justify-content: center; text-align: center;
+    aspect-ratio: 1 / 1; padding: 0.5em; background: var(--global-border-color); color: var(--global-text-color);
+    font-size: 0.9em; font-weight: bold; text-decoration: none; }
+
+  /* Change 600px to switch to two columns at a different screen width */
+  @media (min-width: 600px) {
+    .project-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2em 1.5em; }
+    .project__thumb { flex-basis: 40%; max-width: none; }
+  }
+</style>
+
+<div class="project-grid">
+
+  <div class="project">
+    <a class="project__thumb" href="https://ucanr.edu/site/woody-biomass-utilization/california-forest-products-and-biomass-power-plant-map">
+      <img src="/images/Projects/thumbs/woodmap.jpg" alt="Screenshot of the biomass facility web map" width="600" height="600" loading="lazy">
+    </a>
+    <div class="project__body">
+      <h2>Interactive Leaflet Web Map</h2>
+      <p>Interactive web mapping visualization of woody biomass facilities. Includes a wide array of information regarding wood biomass utilization and capacity in the State of California. Archival <a href="/LiveApp/BiomassMap/Public.html">Leaflet and JavaScript web map</a> containing layers for a more intuitive user experience.</p>
+    </div>
+  </div>
+
+  <div class="project">
+    <a class="project__thumb" href="https://ucanr.edu/site/western-sierra-forestry-natural-resources/grazing">
+      <img src="/images/Projects/thumbs/grazing.jpg" alt="Goats browsing on brush" width="600" height="600" loading="lazy">
+    </a>
+    <div class="project__body">
       <h2>Grazing</h2>
-      Effectiveness and efficiency of targeted livestock grazing to reduce fuel loads in California's wildland urban interface
-    </td>
-  </tr>
+      <p>Effectiveness and efficiency of targeted livestock grazing to reduce fuel loads in California's wildland urban interface.</p>
+    </div>
+  </div>
 
- 
-
-  <tr>
-    <td width="200px" height="200px">
-      <a style="text-decoration: none" href="https://ucanr.edu/site/sierra-cascade-intensive-forest-management-research-co-op/research">
-        <img class="crop" src="/images/Projects/cedarbud.jpg" alt="SCIFMRC">
-      </a>
-    </td>
-    <td>
+  <div class="project">
+    <a class="project__thumb" href="https://ucanr.edu/site/sierra-cascade-intensive-forest-management-research-co-op/research">
+      <img src="/images/Projects/thumbs/cedarbud.jpg" alt="Incense cedar foliage" width="600" height="600" loading="lazy">
+    </a>
+    <div class="project__body">
       <h2>SCIFMRC Research</h2>
-      Searchable javascript tables featuring research of the Sierra Cascade Intensive Research Cooperative, a public private partnership focused on researching applied reforestation and young stand management in the interior region of Northern California and Southwestern Oregon.
-    </td>
-    <td width="200px" height="200px">
-      <a style="text-decoration: none" href="https://kuula.co/profile/Risato/collections">
-        <img class="crop" src="/images/malta.jpg" alt="Panorama">
-      </a>
-    </td>
-    <td>
-      <h2> Panorama Comparison </h2>
-      Immersive 360&deg; panoramic photo comparisons. Taken before and after fuels treatment at various locations in Sierra Mixed Conifer and Chaparral-Chemise ecosystems. 
-    </td>
-  </tr>
+      <p>Searchable JavaScript tables featuring research of the Sierra Cascade Intensive Forest Management Research Cooperative, a public-private partnership focused on researching applied reforestation and young stand management in the interior region of Northern California and Southwestern Oregon.</p>
+    </div>
+  </div>
 
- 
- <tr>
-    <td width="200px" height="200px">
-      <a style="text-decoration: none" href="https://ucanr-igis.shinyapps.io/PondCalc/">
-        <img class = "crop" src="/images/Projects/asd.jpg" alt="Pond Calculator">
-      </a>
-    </td>
-    <td>
-      <h2> Pond Calculator </h2>
-      Interactive web app assisting landowners with developing custom depth-capacity curves using a staff guage. Built using R Shiny in collaboration with <a href="https://www.andylyons.org">Andy Lyons</a>.
-    </td>
-    <!-- https://andylyons.org/shiny-360-photo-viewer -->
-    <td width="200px" height="200px">
-      <a style="text-decoration: none" href="/Hobby">
-        <img class="crop" src="/images/Projects/Comingsoon.jpg" alt="comingsoon">
-      </a>
-    </td>
-    <td>
+  <div class="project">
+    <a class="project__thumb" href="https://kuula.co/profile/Risato/collections">
+      <img src="/images/Projects/thumbs/malta.jpg" alt="360° panoramic photo" width="600" height="600" loading="lazy">
+    </a>
+    <div class="project__body">
+      <h2>Panorama Comparison</h2>
+      <p>Immersive 360&deg; panoramic photo comparisons. Taken before and after fuels treatment at various locations in Sierra Mixed Conifer and Chaparral-Chemise ecosystems.</p>
+    </div>
+  </div>
+
+  <div class="project">
+    <!-- TODO: add a thumbnail. The page linked to images/Projects/asd.jpg, which isn't in the repo. -->
+    <a class="project__thumb project__thumb--text" href="https://ucanr-igis.shinyapps.io/PondCalc/">
+      <span>Pond Calculator</span>
+    </a>
+    <div class="project__body">
+      <h2>Pond Calculator</h2>
+      <p>Interactive web app assisting landowners with developing custom depth-capacity curves using a staff gauge. Built using R Shiny in collaboration with <a href="https://www.andylyons.org">Andy Lyons</a>.</p>
+    </div>
+  </div>
+
+  <div class="project">
+    <div class="project__thumb project__thumb--text">
+      <span>Coming soon</span>
+    </div>
+    <div class="project__body">
       <h2>Long Term Forest Monitoring</h2>
-      Hobby Project tracking change over time of forest conditions utilizing panoramic photos across the state.<i>Page under development. </i>
-    </td>
-  </tr>
+      <p>Hobby project tracking change over time of forest conditions utilizing panoramic photos across the state. <i>Page under development.</i></p>
+    </div>
+  </div>
 
-  <tr>
-    <td width="200px" height="200px">
-      <a style="text-decoration: none" href="https://forestrycamp.berkeley.edu/camp-yearbook/">
-        <img class = "crop" src="/images/Projects/CalForesters.jpg" alt="Forestry Club">
-      </a>
-    </td>
-    <td>
-      <h2> Searchable Tables </h2>
-      Javascript Tables developed for UC Berkeley Forestry Camp to create a searchable list of past students.
-    </td>
-    <td width="200px" height="200px">
-      <a style="text-decoration: none" href="/Hobby">
-        <img class="crop" src="/images/Projects/hobby.jpg" alt="Hobby">
-      </a>
-    </td>
-    <td>
-      <h2> Hobby Projects </h2>
-      Collection of woodworking and Raspberry Pi projects. <i>Page under development.</i>
-    </td>
-  </tr>
+  <div class="project">
+    <a class="project__thumb" href="https://forestrycamp.berkeley.edu/camp-yearbook/">
+      <img src="/images/Projects/thumbs/CalForesters.jpg" alt="Forestry Club project" width="600" height="600" loading="lazy">
+    </a>
+    <div class="project__body">
+      <h2>Searchable Tables</h2>
+      <p>JavaScript tables developed for UC Berkeley Forestry Camp to create a searchable list of past students.</p>
+    </div>
+  </div>
 
- 
+  <div class="project">
+    <div class="project__thumb">
+      <img src="/images/Projects/thumbs/hobby.jpg" alt="Hobby project" width="600" height="600" loading="lazy">
+    </div>
+    <div class="project__body">
+      <h2>Hobby Projects</h2>
+      <p>Collection of woodworking and Raspberry Pi projects. <i>Page under development.</i></p>
+    </div>
+  </div>
 
-  <tr>
-    <td width="200px" height="200px">
-      <a style="text-decoration: none" href="/LiveApp/AwardMap/AwardMap.html">
-        <img class="crop" src="/images/Projects/SSPM.jpg" alt="CartoDB Map">
-      </a>
-    </td>
-    <td>
+  <div class="project">
+    <div class="project__thumb">
+      <img src="/images/Projects/thumbs/SSPM.jpg" alt="Screenshot of the CartoDB web map" width="600" height="600" loading="lazy">
+    </div>
+    <div class="project__body">
       <h2>Interactive CartoDB Web Map</h2>
-      Dynamic Cartodb Map with javascript responsive interface. Pilot exercise for testing a responsive map withe Cartodb's hosting services. <i>No longer maintained.</i>
-    </td>
-    <td width="200px" height="200px">
-      <a style="text-decoration: none" href="#" onClick="javascript:window.open('/LiveApp/BakerTour/flash/TourWeaver_Baker%20Tour.html','_blank','status=yes,resizable=yes,top=0,left=0,width=800,height=600');">
-        <img class="crop" src="/images/Projects/BakerTour.jpg" alt="Forestry Camp">
-      </a>
-    </td>
-    <td>
+      <p>Dynamic CartoDB map with a JavaScript responsive interface. Pilot exercise for testing a responsive map with CartoDB's hosting services. <i>No longer maintained</i></p>
+    </div>
+  </div>
+
+  <div class="project">
+    <div class="project__thumb">
+      <img src="/images/Projects/thumbs/BakerTour.jpg" alt="UC Forestry Camp sign" width="600" height="600" loading="lazy">
+    </div>
+    <div class="project__body">
       <h2>Immersive Forest Tour</h2>
-      Panoramic tour of UC's Baker Forest property in Plumas County. Built using PTGUI and Photoshop. <i>A pilot project developed in 2009 and no longer maintained.</i>
-    </td>
-  </tr>
-</table>
+      <p>Panoramic tour of UC's Baker Forest property in Plumas County. Built using PTGui and Photoshop. <i>A pilot project developed in 2009.</i></p>
+    </div>
+  </div>
+
+</div>
