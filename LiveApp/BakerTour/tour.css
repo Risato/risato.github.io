@@ -1,0 +1,352 @@
+/*
+  1. Colors and basics
+  2. Page layout
+  3. Photo: title, loading box and arrows
+  4. Toolbar and Turn around button
+  5. Photo strip
+  6. Camp map
+  7. Small screens
+*/
+
+
+/* ---------- 1. Colors and basics ---------- */
+
+:root {
+  color-scheme: dark;
+  --background: #282846;
+  --button: #3b3b61;
+  --text: #f3f3fb;
+  --muted: #b9b9d6;
+  --highlight: #f4c402;
+  --on-highlight: #1b1b33;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+svg { display: block; }
+
+html, body { height: 100%; }
+
+body {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  overflow: hidden;
+  background: var(--background);
+  color: var(--text);
+  font: 16px/1.45 Roboto, system-ui, sans-serif;
+}
+
+button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--button);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid var(--highlight);
+  outline-offset: 2px;
+}
+
+
+/* ---------- 2. Page layout ---------- */
+
+#panorama { height: 100%; }
+
+#stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  container-type: inline-size;
+}
+
+/* Panels that float over the photo */
+#toolbar, #turn, #minimap, #map {
+  position: absolute;
+  z-index: 3;
+  background: var(--background);
+}
+
+#snow {
+  position: absolute;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+
+/* ---------- 3. Photo: title, loading box and arrows (restyles Pannellum) ---------- */
+
+.pnlm-container {
+  background: var(--background);
+  font-family: inherit;
+}
+
+#stage .pnlm-controls-container { display: none; }
+
+.pnlm-panorama-info {
+  top: 14px;
+  bottom: auto;
+  left: 18px;
+  max-width: calc(100% - 294px);     /* leaves room for the minimap */
+  padding: 0;
+  background: none;
+  text-shadow: 0 1px 12px #0009, 0 0 2px #0008;
+  pointer-events: none;
+}
+
+.pnlm-title-box {
+  font-size: clamp(24px, 4vw, 36px);
+  font-weight: 700;
+  line-height: 1.05;
+}
+
+.pnlm-title-box, .pnlm-author-box { padding: 0; }
+
+.pnlm-author-box {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.pnlm-load-box {
+  border-radius: 10px;
+  background: var(--background);
+}
+
+/* Notes are white circles with an "i". Scene links are yellow with an arrow. */
+.pnlm-hotspot.pnlm-sprite {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: white center / 22px no-repeat;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231b1b33' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 11v6M12 7v.01'/%3E%3C/svg%3E");
+  box-shadow: 0 2px 10px #0007;
+  cursor: pointer;
+}
+
+.pnlm-hotspot.pnlm-scene {
+  background-color: var(--highlight);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231b1b33' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 19V6M6 11l6-6 6 6'/%3E%3C/svg%3E");
+}
+
+.pnlm-hotspot.pnlm-sprite:hover {
+  z-index: 2;
+  filter: brightness(1.1);
+}
+
+/* Labels. Pannellum sets their width and margin itself, so these need !important. */
+.pnlm-tooltip span {
+  bottom: 42px;
+  left: 50%;
+  width: max-content !important;
+  max-width: 220px !important;
+  margin: 0 !important;
+  padding: 6px 11px !important;
+  border-radius: 9px !important;
+  transform: translateX(-50%);
+  background: white !important;
+  color: var(--background) !important;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.pnlm-tooltip span::after { display: none; }
+
+.pnlm-tooltip.pnlm-scene span,
+.pnlm-tooltip:focus span { visibility: visible !important; }
+
+
+/* ---------- 4. Toolbar and Turn around button ---------- */
+
+#toolbar {
+  right: 14px;
+  bottom: 14px;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 14px;
+}
+
+#toolbar button {
+  width: 44px;
+  padding: 0;
+  background: none;
+}
+
+#toolbar svg, #turn svg {
+  width: 22px;
+  margin: auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#toolbar button:hover, #turn:hover, #minimap:hover { background: var(--button); }
+#toolbar button:disabled { background: none; opacity: 0.35; cursor: default; }
+
+#toolbar button[aria-pressed="true"] {
+  background: var(--highlight);
+  color: var(--on-highlight);
+}
+
+#turn {
+  bottom: 18px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  border-radius: 24px;
+  transform: translateX(-50%);
+}
+
+
+/* ---------- 5. Photo strip ---------- */
+
+#strip {
+  position: relative;
+  display: flex;
+  gap: 10px;
+  padding: 14px 18px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+#strip button {
+  position: relative;
+  flex: none;
+  width: 118px;
+  height: 76px;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 4px;
+  background: center / cover;
+}
+
+#strip [aria-current="true"] { outline: 3px solid var(--highlight); }
+
+#strip span {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 16px 8px 5px;
+  overflow: hidden;
+  background: linear-gradient(transparent, #000b);
+  font-size: 13px;
+  line-height: 1.2;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+
+/* ---------- 6. Camp map ---------- */
+
+#minimap {
+  top: 14px;
+  right: 14px;
+  width: 248px;
+  padding: 8px;
+  border-radius: 4px;
+}
+
+#minimap text, #minimap .north { display: none; }
+
+#map {
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 18px;
+}
+
+#map header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+#map h2 { margin: 0; font-size: 24px; }
+#map p { margin: 0; color: var(--muted); font-size: 14px; }
+
+#mapView {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* Fits the window, but never so small that the labels are hard to read */
+#mapView svg {
+  width: 100%;
+  min-width: 860px;
+  height: 100%;
+  min-height: 600px;
+}
+
+polyline {
+  stroke: var(--muted);
+  stroke-width: var(--line);
+  opacity: 0.55;
+}
+
+.dot {
+  fill: var(--background);
+  stroke: var(--text);
+  stroke-width: var(--line);
+}
+
+.seen .dot { fill: var(--text); }
+.here .dot { fill: var(--highlight); }
+.cone { fill: var(--highlight); opacity: 0.5; }
+.touch-area { fill: transparent; }
+
+.place { cursor: pointer; }
+.place:focus-visible { outline: none; }
+.place:focus-visible .dot { stroke: var(--highlight); stroke-width: 7; }
+
+#map text {
+  fill: var(--text);
+  font-weight: 600;
+  text-anchor: middle;
+}
+
+.place text {
+  stroke: var(--background);      /* keeps lines from running through the letters */
+  stroke-width: 5px;
+  paint-order: stroke;
+  font-size: 17.5px;
+}
+
+.place:hover text { text-decoration: underline var(--highlight) 3px; }
+
+.north path { fill: var(--highlight); }
+.north text { font-size: 22px; }
+
+
+/* ---------- 7. Small screens ---------- */
+
+/* These go by the width of the photo area */
+@container (max-width: 920px) {
+  #turn { bottom: 78px; }
+}
+
+@container (max-width: 620px) {
+  #minimap { width: 150px; padding: 6px; }
+  .pnlm-panorama-info { max-width: calc(100% - 196px); }
+}
+
+@media (max-width: 620px) {
+  #strip { padding: 10px 14px; }
+  #strip button { width: 96px; height: 64px; }
+}
