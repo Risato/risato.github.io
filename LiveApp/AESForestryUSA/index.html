@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>US Forestry Extension Network Graph</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<style>
+:root{--bg:#f6f4ee;--ink:#1f2a24;--mute:#6b766f;--line:#cfd6d0;--green:#1f4e3d}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;font:13px/1.4 system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+svg{position:fixed;inset:0;width:100%;height:100%;cursor:grab}svg:active{cursor:grabbing}
+#side{position:fixed;top:12px;left:12px;bottom:12px;width:260px;background:#fffffff2;border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto;z-index:2;box-shadow:0 4px 18px #0001}
+#side h1{font-size:15px;margin:0 0 2px;color:var(--green)}#side .sub{color:var(--mute);margin-bottom:10px}
+#side h3{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);margin:14px 0 6px}
+#side input[type=search]{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px}
+.row{display:flex;align-items:center;gap:6px;padding:2px 0;cursor:pointer}.row i{width:11px;height:11px;border-radius:50%;display:inline-block;flex:none}.row .n{margin-left:auto;color:var(--mute)}
+.box,#states{max-height:170px;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:4px 6px}.box .row span:nth-child(2){flex:1}
+.btns{display:flex;gap:6px;margin-top:12px}.btns button{flex:1;padding:6px;border:1px solid var(--line);background:#fff;border-radius:6px;cursor:pointer}.btns button:hover{background:#eef2ee}
+#stat{margin-top:8px;color:var(--mute)}
+#panel{position:fixed;top:12px;right:12px;width:310px;max-height:calc(100% - 24px);overflow:auto;background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px;display:none;z-index:2;box-shadow:0 4px 18px #0001}
+#panel h2{margin:0 0 2px;font-size:16px}#panel .sub{color:var(--mute);margin-bottom:6px}
+#panel dt{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);margin-top:8px}#panel dd{margin:0}
+#panel .x{position:absolute;top:8px;right:12px;cursor:pointer;color:var(--mute)}
+#panel .note{background:#fff4dc;border-radius:6px;padding:6px 8px;margin-top:8px}
+#tip{max-width:280px;position:fixed;pointer-events:none;background:#1f2a24;color:#fff;padding:4px 8px;border-radius:6px;font-size:12px;display:none;z-index:4}
+#hint{position:fixed;bottom:14px;left:292px;color:var(--mute);font-size:12px}
+.link{stroke:#aab5ad;stroke-opacity:.55}
+.dual{position:relative;height:22px}.dual .trk{position:absolute;left:0;right:0;top:9px;height:4px;border-radius:2px;background:var(--line)}.dual #fill{position:absolute;top:0;height:4px;border-radius:2px;background:#1f4d3a}.dual input{position:absolute;left:0;top:0;width:100%;height:22px;margin:0;background:none;pointer-events:none;-webkit-appearance:none;appearance:none}.dual input::-webkit-slider-runnable-track{background:none;height:22px}.dual input::-webkit-slider-thumb{-webkit-appearance:none;pointer-events:auto;width:16px;height:16px;border-radius:50%;background:#fff;border:2px solid #1f4d3a;margin-top:3px;cursor:pointer}.dual input::-moz-range-track{background:none}.dual input::-moz-range-thumb{pointer-events:auto;width:12px;height:12px;border-radius:50%;background:#fff;border:2px solid #1f4d3a;cursor:pointer}
+.lab{font-size:11px;pointer-events:none;paint-order:stroke;stroke:var(--bg);stroke-width:3px}
+</style></head><body>
+<svg id="s"></svg>
+<div id="side"><h1>Forestry extension network</h1><div class="sub" id="sub"></div>
+<input id="q" type="search" placeholder="Search name, title, campus...">
+<h3>Coverage</h3><div id="cov"></div>
+<h3>Topic</h3><div id="titles" class="box"></div>
+<h3>Year</h3><div class="dual"><div class="trk"><div id="fill"></div></div><input id="yr0" type="range" step="1"><input id="yr" type="range" step="1"></div><div class="sub" id="yrl" style="display:none"></div><div class="btns" style="margin-top:6px"><button id="play">▶ Play by year</button></div><div class="sub" style="display:flex;gap:12px;align-items:center;margin-top:6px">Speed<label style="cursor:pointer"><input type="radio" name="spd" value="1" checked> 1×</label><label style="cursor:pointer"><input type="radio" name="spd" value="1.5"> 1.5×</label><label style="cursor:pointer"><input type="radio" name="spd" value="2"> 2×</label></div>
+<h3>Layout</h3><div class="btns"><button id="reset">Reset</button></div>
+<div id="stat"></div></div>
+<div id="panel"></div><div id="tip"></div>
+<div id="hint">Drag nodes to move them · scroll to zoom · drag background to pan · double-click a node to release it</div>
+<script>
+// ---- Settings ----
+// Published-to-web CSV link of the Google Sheet. The page reads it live each time it loads.
+const CSV_URL="https://docs.google.com/spreadsheets/d/e/2PACX-1vQ_U6JMXs6afWrwhr3Kv-o9d7ktPhA7rQwXY_dwM1WyIq78xetbhi9rvDCMrk4rc1r5oasSMeEvfUIw/pub?gid=1516720907&single=true&output=csv";
+// Email and phone are not shown on the page. Set true to show them.
+const SHOW_CONTACT=false;
+
+function parseCSV(t){const rows=[];let r=[],c="",q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch=='"'){if(t[i+1]=='"'){c+='"';i++}else q=false}else c+=ch}else if(ch=='"')q=true;else if(ch==','){r.push(c);c=""}else if(ch=='\n'){r.push(c);rows.push(r);r=[];c=""}else if(ch!='\r')c+=ch}
+ if(c||r.length){r.push(c);rows.push(r)}return rows}
+function fromCSV(t){const rows=parseCSV(t),h=rows[0],ix=re=>h.findIndex(x=>re.test(x));
+ const I={st:ix(/^State/i),n:ix(/^Name/i),ia:ix(/^Interest/i),pi:ix(/^Programs/i),p:ix(/^Program Title/i),t:ix(/^Title Class/i),cv:ix(/^Coverage/i),g:ix(/^Geographic/i),c:ix(/^Campus/i),u:ix(/^Unit/i),e:ix(/^Email/i),ph:ix(/^Phone/i),ss:ix(/^Service Start/i),se:ix(/^Service End/i),note:ix(/^Review/i)};
+ const D={};rows.slice(1).forEach(x=>{const s=(x[I.st]||"").trim(),n=(x[I.n]||"").trim();if(!s||!n)return;const o={n};const put=(k,v)=>{v=(v||"").trim();if(v)o[k]=v};
+  put("p",x[I.p]);put("t",x[I.t]);put("c",x[I.c]);put("u",x[I.u]);put("g",x[I.g]);put("cv",x[I.cv]);if(SHOW_CONTACT){put("e",x[I.e]);put("ph",x[I.ph])}
+  const i=[x[I.ia],x[I.pi]].map(v=>(v||"").trim()).filter(Boolean).join("; ");if(i)o.i=i;put("note",x[I.note]);
+  const a=(x[I.ss]||"").trim();if(/^\d{4}$/.test(a))o.ss=+a;const b=(x[I.se]||"").trim();if(/^\d{4}$/.test(b))o.se=b;(D[s]=D[s]||[]).push(o)});return D}
+(async()=>{const sub=document.getElementById("sub");sub.textContent="Loading sheet...";
+ try{const r=await fetch(CSV_URL);if(!r.ok)throw new Error("HTTP "+r.status);const D=fromCSV(await r.text());if(!Object.keys(D).length)throw new Error("No rows found");start(D)}
+ catch(e){sub.textContent="Could not load the Google Sheet ("+e.message+"). Check that it is still published to the web."}})();
+
+function start(DATA){
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+Object.keys(DATA).forEach(k=>DATA[k].forEach(p=>{p.ss=p.ss||null}));
+let YTO=new Date().getFullYear(),YFROM=YTO;const inYear=p=>{const st=+p.ss,en=/^\d{4}$/.test(p.se||"")?+p.se:Infinity;return !(st>YTO)&&YFROM<=en};
+const COL={"County-based":"#3b7ea1","Statewide":"#c47f2a","Program-based":"#7a5aa6","Not recorded":"#8a9a90"};
+const topicsOf=p=>{const r=[];(p.i||"").split(/[;,]/).forEach(x=>{x=x.trim();if(!x)return;const k=x===x.toUpperCase()?x:x.charAt(0).toUpperCase()+x.slice(1).toLowerCase();if(!r.some(y=>y.toLowerCase()===k.toLowerCase()))r.push(k)});return r.length?r:["Not recorded"]};
+const nodes=[],links=[];const byId={};
+for(const [st,ps] of Object.entries(DATA)){
+ const sn={id:"S:"+st,type:"state",name:st,total:ps.length};nodes.push(sn);byId[sn.id]=sn;
+ ps.forEach(p=>{
+  const n={id:"P:"+st+":"+p.n,type:"person",name:p.n,st,p,topics:topicsOf(p),cv:p.cv||"Not recorded"};nodes.push(n);byId[n.id]=n;
+ });
+ ps.forEach(p=>{
+  const n=byId["P:"+st+":"+p.n];
+  links.push({source:sn.id,target:n.id});
+ });
+}
+const W=()=>innerWidth,H=()=>innerHeight;
+const svg=d3.select("#s"),g=svg.append("g");
+const zoom=d3.zoom().scaleExtent([.1,6]).on("zoom",e=>{g.attr("transform",e.transform);K=e.transform.k;labels()});let K=1;
+svg.call(zoom).on("dblclick.zoom",null);
+const link=g.append("g").selectAll("line").data(links).join("line").attr("class","link").attr("stroke-width",1);
+const R=d=>d.type==="state"?(d.cnt===undefined?d.total:d.cnt)?8+Math.sqrt(d.cnt===undefined?d.total:d.cnt)*3.4:7:5;
+const fill=d=>d.type==="state"?(d.total?"#1f4e3d":"#b4b9b5"):COL[d.cv];
+const node=g.append("g").selectAll("g").data(nodes).join("g").style("cursor","pointer");
+node.append("circle").attr("r",R).attr("fill",fill).attr("stroke","#fff").attr("stroke-width",1.5);
+const lab=node.append("text").attr("class","lab").attr("dy",d=>R(d)+11).attr("text-anchor","middle").text(d=>d.name);
+const sim=d3.forceSimulation(nodes)
+ .force("link",d3.forceLink(links).id(d=>d.id).distance(d=>22+Math.sqrt(d.source.total||1)*11).strength(.9))
+ .force("charge",d3.forceManyBody().strength(d=>d.type==="state"?-260:-40))
+ .force("collide",d3.forceCollide().radius(d=>R(d)+3))
+ .force("ring",(()=>{const ORD=Object.keys(COL),by={};nodes.forEach(d=>{if(d.type==="person")(by[d.st]=by[d.st]||[]).push(d)});
+  Object.values(by).forEach(l=>{l.sort((x,y)=>ORD.indexOf(x.cv)-ORD.indexOf(y.cv)||(x.p.t||"").localeCompare(y.p.t||"")||x.name.localeCompare(y.name));l.forEach((d,i)=>d.ang=-Math.PI/2+2*Math.PI*i/l.length)});
+  return al=>{const k=.12*Math.max(al,.15);Object.values(by).forEach(l=>{const v=l.filter(d=>vis.get(d.id)!==false&&d.x!==undefined);v.forEach((d,i)=>{const s=byId["S:"+d.st],n=v.length,r=22+Math.sqrt(Math.max(s.cnt??s.total,1))*11+n*.6,a=-Math.PI/2+2*Math.PI*i/n;d.vx+=(s.x+r*Math.cos(a)-d.x)*k;d.vy+=(s.y+r*Math.sin(a)-d.y)*k})})}})())
+ .force("x",d3.forceX(0).strength(.03)).force("y",d3.forceY(0).strength(.03))
+ .on("tick",()=>{link.attr("x1",d=>d.source.x).attr("y1",d=>d.source.y).attr("x2",d=>d.target.x).attr("y2",d=>d.target.y);node.attr("transform",d=>`translate(${d.x},${d.y})`)});
+node.call(d3.drag().on("start",(e,d)=>{if(!e.active)sim.alphaTarget(.3).restart();d.fx=d.x;d.fy=d.y})
+ .on("drag",(e,d)=>{d.fx=e.x;d.fy=e.y}).on("end",(e,d)=>{if(!e.active)sim.alphaTarget(0)}));
+node.on("dblclick",(e,d)=>{d.fx=d.fy=null;sim.alpha(.4).restart();e.stopPropagation()});
+
+const GEO={"Alabama":[32.8,-86.8],"Alaska":[64.0,-152.0],"Arizona":[34.2,-111.7],"Arkansas":[34.9,-92.4],"California":[37.2,-119.5],"Colorado":[39.0,-105.5],"Connecticut":[41.6,-72.7],"Delaware":[39.0,-75.5],"District of Columbia":[38.9,-77.0],"Florida":[28.6,-82.4],"Georgia":[32.7,-83.4],"Hawaii":[20.8,-156.3],"Idaho":[44.4,-114.6],"Illinois":[40.0,-89.2],"Indiana":[39.9,-86.3],"Iowa":[42.1,-93.5],"Kansas":[38.5,-98.4],"Kentucky":[37.5,-85.3],"Louisiana":[31.0,-92.0],"Maine":[45.3,-69.2],"Maryland":[39.0,-76.8],"Massachusetts":[42.3,-71.8],"Michigan":[44.3,-85.4],"Minnesota":[46.3,-94.3],"Mississippi":[32.7,-89.7],"Missouri":[38.4,-92.5],"Montana":[47.0,-109.6],"Nebraska":[41.5,-99.8],"Nevada":[39.3,-116.6],"New Hampshire":[43.7,-71.6],"New Jersey":[40.1,-74.7],"New Mexico":[34.4,-106.1],"New York":[42.9,-75.5],"North Carolina":[35.5,-79.4],"North Dakota":[47.5,-100.5],"Ohio":[40.3,-82.8],"Oklahoma":[35.6,-97.5],"Oregon":[43.9,-120.6],"Pennsylvania":[40.9,-77.8],"Rhode Island":[41.7,-71.5],"South Carolina":[33.9,-80.9],"South Dakota":[44.4,-100.2],"Tennessee":[35.8,-86.3],"Texas":[31.5,-99.3],"Utah":[39.3,-111.7],"Vermont":[44.0,-72.7],"Virginia":[37.5,-78.8],"Washington":[47.4,-120.5],"West Virginia":[38.6,-80.6],"Wisconsin":[44.6,-89.9],"Wyoming":[43.0,-107.5],"Puerto Rico":[18.2,-66.5],"U.S. Virgin Islands":[18.3,-64.8]};
+const PROJ=d3.geoAlbersUsa().scale(2600).translate([0,0]);const PROJ2=d3.geoAlbers().scale(2600).translate([0,0]);
+const PAC={"Guam":[330,150],"Northern Mariana Islands":[330,70],"American Samoa":[250,260]};
+function geoPos(name){if(PAC[name]){const h=geoPos("Hawaii");return [h[0]+PAC[name][0]-250,h[1]+PAC[name][1]-20]}
+ if(name==="Puerto Rico"||name==="U.S. Virgin Islands"){const f=geoPos("Florida");return [f[0]+(name==="Puerto Rico"?200:330),f[1]+20]}
+ const c=GEO[name];if(!c)return null;let p=PROJ([c[1],c[0]]);if(!p)p=PROJ2([c[1],c[0]]);const n=NUDGE[name]||[0,0];return [p[0]+n[0],p[1]+n[1]]}
+const NUDGE={"Vermont":[-30,-6],"New Hampshire":[18,-14],"Massachusetts":[14,6],"Connecticut":[-8,22],"Rhode Island":[34,24],"Maine":[14,-12],"New Jersey":[12,6],"Delaware":[14,18],"Maryland":[-14,12],"District of Columbia":[4,34],"West Virginia":[-14,0]};
+// state filter / fade
+const F={cov:new Set(Object.keys(COL)),topic:new Set(),st:new Set(Object.keys(DATA)),q:""};
+const T=p=>[p.n,p.t,p.c,p.p,p.i].join(" ").toLowerCase();
+function placeRing(all){const ORD=Object.keys(COL),by={};nodes.forEach(d=>{if(d.type==="person"&&vis.get(d.id)!==false)(by[d.st]=by[d.st]||[]).push(d)});
+ Object.values(by).forEach(l=>{l.sort((x,y)=>ORD.indexOf(x.cv)-ORD.indexOf(y.cv)||(x.p.t||"").localeCompare(y.p.t||"")||x.name.localeCompare(y.name));const s=byId["S:"+l[0].st],n=l.length;if(!isFinite(s.x))return;const r=22+Math.sqrt(Math.max(s.cnt??s.total,1))*11+n*.6;l.forEach((d,i)=>{if(all||d._nv){const a=-Math.PI/2+2*Math.PI*i/n;d.x=s.x+r*Math.cos(a);d.y=s.y+r*Math.sin(a);d.vx=d.vy=0}})});nodes.forEach(d=>{d._nv=false})}
+const vis=new Map();
+function apply(){
+ const q=F.q.toLowerCase();let shown=0,tot=0;const cnt={};
+ nodes.forEach(d=>{
+  if(d.type==="person"){const iy=inYear(d.p);if(iy)tot++;const ok=iy&&F.cov.has(d.cv)&&d.topics.some(t=>F.topic.has(t))&&F.st.has(d.st)&&(!q||T(d.p).includes(q));vis.set(d.id,ok);d._nv=ok&&d._h;d._h=!ok;if(ok){shown++;cnt[d.st]=(cnt[d.st]||0)+1}}
+ });
+ nodes.forEach(d=>{if(d.type==="state"){d.cnt=cnt[d.name]||0;vis.set(d.id,F.st.has(d.name)&&(!q||cnt[d.name]))}});
+ placeRing(false);
+ node.filter(d=>d.type==="state").select("circle").transition().duration(400).attr("r",R);
+ lab.filter(d=>d.type==="state").attr("dy",d=>R(d)+11).text(d=>d.cnt?`${d.name} (${d.cnt})`:d.name);
+ sim.force("link").distance(d=>22+Math.sqrt(Math.max(d.source.cnt??d.source.total,1))*11);
+ sim.force("collide").radius(d=>R(d)+3);
+ if(!window._first){window._first=1}else sim.alpha(.35).restart();
+ node.style("opacity",d=>vis.get(d.id)?1:(d.type==="person"&&!F.cov.has(d.cv))?0:.07).style("pointer-events",d=>vis.get(d.id)?"all":"none");
+ link.style("opacity",d=>vis.get(d.source.id)&&vis.get(d.target.id)?1:(d.target.type==="person"&&!F.cov.has(d.target.cv))?0:.04);
+ node.select("circle").attr("stroke",d=>q&&d.type==="person"&&vis.get(d.id)?"#d9822b":"#fff").attr("stroke-width",d=>q&&d.type==="person"&&vis.get(d.id)?3:1.5);
+ document.getElementById("stat").textContent=`Showing ${shown} of ${tot} people`;labels();
+}
+function labels(){lab.style("display",d=>{if(!vis.get(d.id))return "none";if(d.type==="state")return null;return K>1.3||(F.q&&K>.4)?null:"none"})}
+// legend + filters UI
+const cs={};nodes.forEach(d=>{if(d.type==="person")cs[d.cv]=(cs[d.cv]||0)+1});
+function boxes(el,items,set,color){const root=d3.select(el);items.forEach(([k,n,c])=>{const r=root.append("label").attr("class","row");r.append("input").attr("type","checkbox").property("checked",true).on("change",e=>{e.target.checked?set.add(k):set.delete(k);apply()});if(c)r.append("i").style("background",c);r.append("span").text(k);r.append("span").attr("class","n").text(n)})}
+boxes("#cov",Object.keys(COL).map(k=>[k,cs[k]||0,COL[k]]),F.cov);
+d3.selectAll("#cov .row").each(function(){const r=d3.select(this),k=r.select("span").text();r.on("mouseover",()=>{const hit=d=>d.type==="person"&&vis.get(d.id)&&d.cv===k;node.style("opacity",d=>hit(d)?1:d.type==="state"&&vis.get(d.id)?.55:.07);link.style("opacity",l=>hit(l.target)?.9:.03);lab.style("display",d=>hit(d)||d.type==="state"&&vis.get(d.id)?null:"none")}).on("mouseout",()=>apply())});
+const tc={};nodes.forEach(d=>{if(d.type==="person")d.topics.forEach(t=>tc[t]=(tc[t]||0)+1)});
+Object.keys(tc).forEach(t=>F.topic.add(t));
+(()=>{const root=d3.select("#titles");Object.entries(tc).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).forEach(([k,n])=>{const r=root.append("div").attr("class","row").style("cursor","default").style("padding","3px 4px").style("display","flex").style("align-items","center").style("gap","8px");r.append("input").attr("type","checkbox").property("checked",true).on("change",e=>{e.target.checked?F.topic.add(k):F.topic.delete(k);apply()});r.append("span").style("flex","1").text(k);r.append("span").attr("class","n").text(n);
+ r.on("mouseover",()=>{r.style("background","#ece8dc");const hit=d=>d.type==="person"&&vis.get(d.id)&&d.topics.includes(k);
+  node.style("opacity",d=>hit(d)?1:d.type==="state"&&vis.get(d.id)?.55:.07);node.select("circle").attr("stroke",d=>hit(d)?"#d9822b":"#fff").attr("stroke-width",d=>hit(d)?3:1.5);
+  link.style("opacity",l=>hit(l.target)?.9:.03);lab.style("display",d=>hit(d)||d.type==="state"&&vis.get(d.id)?null:"none")})
+ .on("mouseout",()=>{r.style("background",null);apply()})})})();
+const TCOL={};Object.keys(tc).forEach((t,i)=>TCOL[t]=d3.schemeTableau10[i%10]);
+d3.selectAll("#titles .row").each(function(){const r=d3.select(this),k=r.select("span").text();r.insert("i","span").style("background",TCOL[k])});
+const tgrp=g.insert("g",":first-child").style("pointer-events","none");
+let HOT=null,PIN=null;
+function hl(d){node.style("opacity",x=>vis.get(x.id)&&(x===d||x.id==="S:"+d.st||(x.type==="person"&&x.topics.some(t=>t!=="Not recorded"&&d.topics.includes(t))))?1:.12)}
+function threads(){const E=[],H=[];Object.keys(tc).forEach(t=>{if(!F.topic.has(t))return;const ps=nodes.filter(d=>d.type==="person"&&vis.get(d.id)&&d.topics.includes(t));if(t==="Not recorded"||!HOT||!HOT.includes(t)||ps.length<2)return;const h=hubs[t];if(!h.init)return;H.push(h);ps.forEach(p=>E.push({t,cx:h.x,cy:h.y,p}))});
+ tgrp.selectAll("line").data(E).join("line").attr("stroke",d=>TCOL[d.t]).attr("stroke-width",.7).attr("opacity",.3).attr("x1",d=>d.cx).attr("y1",d=>d.cy).attr("x2",d=>d.p.x).attr("y2",d=>d.p.y);
+ tgrp.selectAll("circle").data(H).join("circle").attr("r",4.5).attr("fill",d=>TCOL[d.t]).attr("stroke","#fff").attr("stroke-width",1.5).attr("cx",d=>d.x).attr("cy",d=>d.y)}
+const hubs={};Object.keys(tc).forEach(t=>hubs[t]={t,x:0,y:0,vx:0,vy:0,init:0});
+function hubForce(alpha){const act=[];Object.keys(tc).forEach(t=>{if(!F.topic.has(t))return;const ps=nodes.filter(d=>d.type==="person"&&vis.get(d.id)&&d.topics.includes(t));if(t==="Not recorded"||ps.length<2||!ps.every(p=>isFinite(p.x)))return;const h=hubs[t],cx=d3.mean(ps,d=>d.x),cy=d3.mean(ps,d=>d.y);if(!h.init){h.x=cx;h.y=cy;h.init=1}h.vx+=(cx-h.x)*.03;h.vy+=(cy-h.y)*.03;act.push([h,ps])});
+ for(let i=0;i<act.length;i++)for(let j=i+1;j<act.length;j++){const a=act[i][0],b=act[j][0],dx=a.x-b.x,dy=a.y-b.y,d=Math.sqrt(dx*dx+dy*dy)||1;if(d<300){const f=(300-d)*.004;a.vx+=dx/d*f;a.vy+=dy/d*f;b.vx-=dx/d*f;b.vy-=dy/d*f}}
+ act.forEach(([h,ps])=>{h.vx*=.8;h.vy*=.8;h.x+=h.vx;h.y+=h.vy;ps.forEach(p=>{p.vx+=(h.x-p.x)*.004*alpha;p.vy+=(h.y-p.y)*.004*alpha})})}
+sim.force("hubs",hubForce);
+const _ap=apply;apply=function(){_ap();threads();if(PIN&&vis.get(PIN.id))hl(PIN)};
+sim.on("tick.threads",threads);
+node.on("mouseover.thr",(e,d)=>{if(d.type!=="person")return;HOT=d.topics;threads();hl(d)}).on("mouseout.thr",()=>{if(PIN){HOT=PIN.topics;threads();hl(PIN)}else{HOT=null;threads()}}).on("click.thr",(e,d)=>{if(e.defaultPrevented||d.type!=="person")return;PIN=d;HOT=d.topics;threads();hl(d)});
+svg.on("click.thr",e=>{if(e.target===svg.node()){PIN=null;HOT=null;threads();apply()}});threads();
+{const y1=document.getElementById("yr0"),yr=document.getElementById("yr"),yl=document.getElementById("yrl"),sub=()=>{document.getElementById("sub").textContent=`${Object.keys(DATA).length} states · ${nodes.filter(d=>d.type==="person"&&inYear(d.p)).length} people`},lab=()=>{yl.textContent=(YFROM===YTO?"In service in "+YTO:"In service between "+YFROM+" and "+YTO)+" (people without dates always show)";const mx=new Date().getFullYear(),f=document.getElementById("fill");f.style.left=(YFROM-2000)/(mx-2000)*100+"%";f.style.width=(YTO-YFROM)/(mx-2000)*100+"%";y1.style.zIndex=YFROM>2000+(mx-2000)/2?3:1};y1.min=yr.min=2000;y1.max=yr.max=new Date().getFullYear();y1.value=YFROM;yr.value=YTO;lab();y1.oninput=()=>{YFROM=+y1.value;if(YFROM>YTO){YTO=YFROM;yr.value=YTO}lab();sub();apply()};yr.oninput=()=>{YTO=+yr.value;if(YTO<YFROM){YFROM=YTO;y1.value=YFROM}lab();sub();apply()};setTimeout(sub,0);let timer=null;const pb=document.getElementById("play"),idle="\u25B6 Play by year",stop=()=>{if(timer){clearInterval(timer);timer=null}pb.textContent=idle},set=(a,b)=>{YFROM=a;YTO=b;y1.value=a;yr.value=b;lab();sub();apply()};y1.addEventListener("input",stop);yr.addEventListener("input",stop);pb.onclick=()=>{if(timer){stop();return}const m=new Date().getFullYear();let y=(YFROM===YTO&&YTO<m)?YTO:2000;set(y,y);pb.textContent="\u275A\u275A Pause";const go=()=>{clearInterval(timer);timer=setInterval(()=>{if(y>=m){stop();return}y++;set(y,y)},470/+document.querySelector("input[name=spd]:checked").value)};go()};document.querySelectorAll("input[name=spd]").forEach(r=>r.onchange=()=>{if(timer){clearInterval(timer);pb.click();pb.click()}})}
+document.getElementById("sub").textContent=`${Object.keys(DATA).length} states · ${nodes.filter(d=>d.type==="person").length} people`;
+document.getElementById("q").oninput=e=>{F.q=e.target.value.trim();apply()};
+document.getElementById("reset").onclick=()=>{F.q="";document.getElementById("q").value="";document.querySelectorAll("#side input[type=checkbox]").forEach(c=>c.checked=true);Object.keys(COL).forEach(k=>F.cov.add(k));Object.keys(tc).forEach(k=>F.topic.add(k));Object.keys(DATA).forEach(k=>F.st.add(k));apply();fit()};
+// hover + click
+const tip=document.getElementById("tip");
+const nb=new Map();links.forEach(l=>{const a=l.source.id,b=l.target.id;(nb.get(a)||nb.set(a,new Set()).get(a)).add(b);(nb.get(b)||nb.set(b,new Set()).get(b)).add(a)});
+node.on("mouseover",(e,d)=>{tip.style.display="block";tip.innerHTML=d.type==="state"?(()=>{const ps=(DATA[d.name]||[]).filter(inYear);return `<b>${esc(d.name)} · ${ps.length} people</b>`+ps.slice(0,14).map(p=>`<div style="margin-top:4px">${esc(p.n)}${p.t?`<div style="opacity:.7">${esc(p.t)}</div>`:""}</div>`).join("")+(ps.length>14?`<div style="margin-top:4px;opacity:.7">+${ps.length-14} more · click for all</div>`:"")})():`<b>${esc(d.name)}</b><br>${esc(d.p.t||"Title not recorded")}<br><span style="opacity:.7">${esc(d.cv)}</span>`;
+ const s=nb.get(d.id)||new Set();node.style("opacity",x=>vis.get(x.id)&&(x===d||s.has(x.id))?1:.12);link.style("opacity",l=>l.source===d||l.target===d?1:.05)})
+ .on("mousemove",e=>{tip.style.left=e.clientX+14+"px";tip.style.top=Math.max(8,Math.min(e.clientY+14,innerHeight-tip.offsetHeight-8))+"px"})
+ .on("mouseout",()=>{tip.style.display="none";apply()})
+ .on("click",(e,d)=>{if(e.defaultPrevented)return;show(d)});
+svg.on("click",e=>{if(e.target===svg.node())document.getElementById("panel").style.display="none"});
+function show(d){
+ const el=document.getElementById("panel");el.style.display="block";
+ const f=(k,v)=>v?`<dt>${k}</dt><dd>${esc(v)}</dd>`:"";
+ if(d.type==="state"){const ps=DATA[d.name].filter(inYear);el.innerHTML=`<span class="x" onclick="this.parentNode.style.display='none'">✕</span><h2>${esc(d.name)}</h2><div class="sub">${ps.length?ps.length+" people listed":"No staff found yet"}</div>`+ps.map(p=>`<div style="margin-top:6px">${esc(p.n)}${p.t?`<div style="font-size:12px;color:var(--mute)">${esc(p.t)}</div>`:""}</div>`).join("");return}
+ const p=d.p;el.innerHTML=`<span class="x" onclick="this.parentNode.style.display='none'">✕</span><h2>${esc(p.n)}</h2><div class="sub">${esc(d.st)}</div><dl>`+
+ f("Title",p.t)+f("Program area",p.p)+f("Interest areas / programs",p.i)+f("Coverage",p.cv)+f("Geographic assignment",p.g)+f("Institution",p.c)+f("Unit",p.u)+(p.e?`<dt>Email</dt><dd><a href="mailto:${esc(p.e)}">${esc(p.e)}</a></dd>`:"")+f("Phone",p.ph)+`</dl>`+(p.note?`<div class="note">Review: ${esc(p.note)}</div>`:"");
+}
+function fit(){const xs=nodes.map(d=>d.x),ys=nodes.map(d=>d.y);const x0=d3.min(xs),x1=d3.max(xs),y0=d3.min(ys),y1=d3.max(ys);const w=W()-300,h=H();const k=Math.min(2,.92*Math.min(w/(x1-x0||1),h/(y1-y0||1)));
+ svg.transition().duration(600).call(zoom.transform,d3.zoomIdentity.translate(300+w/2-k*(x0+x1)/2,h/2-k*(y0+y1)/2).scale(k))}
+apply();nodes.forEach(d=>{if(d.type==="state"){const p=geoPos(d.name);if(p){d.fx=d.x=p[0];d.fy=d.y=p[1]}}});placeRing(true);sim.force("x").strength(0);sim.force("y").strength(0);sim.force("charge").strength(d=>d.type==="state"?-30:-40);sim.alpha(1).restart();setTimeout(fit,1200);
+}
+</script></body></html>
