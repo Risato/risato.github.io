@@ -23,15 +23,17 @@ svg{position:fixed;inset:0;width:100%;height:100%;cursor:grab}svg:active{cursor:
 #hint{position:fixed;bottom:14px;left:292px;color:var(--mute);font-size:12px}
 .link{stroke:#aab5ad;stroke-opacity:.55}
 .dual{position:relative;height:22px}.dual .trk{position:absolute;left:0;right:0;top:9px;height:4px;border-radius:2px;background:var(--line)}.dual #fill{position:absolute;top:0;height:4px;border-radius:2px;background:#1f4d3a}.dual input{position:absolute;left:0;top:0;width:100%;height:22px;margin:0;background:none;pointer-events:none;-webkit-appearance:none;appearance:none}.dual input::-webkit-slider-runnable-track{background:none;height:22px}.dual input::-webkit-slider-thumb{-webkit-appearance:none;pointer-events:auto;width:16px;height:16px;border-radius:50%;background:#fff;border:2px solid #1f4d3a;margin-top:3px;cursor:pointer}.dual input::-moz-range-track{background:none}.dual input::-moz-range-thumb{pointer-events:auto;width:12px;height:12px;border-radius:50%;background:#fff;border:2px solid #1f4d3a;cursor:pointer}
+#side h3 .clr{float:right;text-transform:none;letter-spacing:0;font-weight:400;color:var(--green);text-decoration:none;cursor:pointer}
 #disc{position:fixed;top:0;left:0;right:0;height:26px;line-height:26px;text-align:center;font-size:12px;background:#fff4dc;color:#7a4b00;border-bottom:1px solid #e6cf9a;z-index:5}
 .lab{font-size:11px;pointer-events:none;paint-order:stroke;stroke:var(--bg);stroke-width:3px}
 </style></head><body>
 <div id="disc">For demonstration purposes only, user to verify accuracy of all information.</div>
 <svg id="s"></svg>
 <div id="side"><h1>Forestry extension network</h1><div class="sub" id="sub"></div>
-<input id="q" type="search" placeholder="Search name, title, campus...">
-<h3>Coverage</h3><div id="cov"></div>
-<h3>Topic</h3><div id="titles" class="box"></div>
+
+<h3>Coverage <a href="#" id="cclr" class="clr">uncheck all</a></h3><div id="cov"></div>
+<h3>Topic <a href="#" id="tclr" class="clr">uncheck all</a></h3><div id="titles" class="box"></div>
+<input id="q" type="search" placeholder="Search name, title, campus..." style="margin-top:8px">
 <h3>Year: <span id="yv"></span></h3><div class="dual"><div class="trk"><div id="fill"></div></div><input id="yr0" type="range" step="1"><input id="yr" type="range" step="1"></div><div class="sub" id="yrl" style="display:none"></div><div class="btns" style="margin-top:6px"><button id="play">▶ Play by year</button></div><div class="sub" style="display:flex;gap:12px;align-items:center;margin-top:6px">Speed<label style="cursor:pointer"><input type="radio" name="spd" value="0.75"> 0.75×</label><label style="cursor:pointer"><input type="radio" name="spd" value="1" checked> 1×</label><label style="cursor:pointer"><input type="radio" name="spd" value="2"> 2×</label></div>
 <h3>Layout</h3><div class="btns"><button id="reset">Reset</button></div>
 <div id="stat"></div></div>
@@ -141,11 +143,13 @@ Object.keys(tc).forEach(t=>{if(t!=="Not recorded")F.topic.add(t)});
  .on("mouseout",()=>{r.style("background",null);apply()})})})();
 const TCOL={};Object.keys(tc).forEach((t,i)=>TCOL[t]=d3.schemeTableau10[i%10]);
 d3.selectAll("#titles .row").each(function(){const r=d3.select(this),k=r.select("span").text();r.insert("i","span").style("background",TCOL[k])});
+function bulk(btnId,boxSel,set,all){const b=document.getElementById(btnId);b.onclick=e=>{e.preventDefault();const on=b.textContent==="check all";set.clear();if(on)all().forEach(k=>set.add(k));document.querySelectorAll(boxSel+" input[type=checkbox]").forEach(c=>{c.checked=on});b.textContent=on?"uncheck all":"check all";apply()}}
+bulk("cclr","#cov",F.cov,()=>Object.keys(COL));bulk("tclr","#titles",F.topic,()=>Object.keys(tc));
 const tgrp=g.insert("g",":first-child").style("pointer-events","none");
 let HOT=null,PIN=null;
 function hl(d){node.style("opacity",x=>vis.get(x.id)&&(x===d||x.id==="S:"+d.st||(x.type==="person"&&x.topics.some(t=>t!=="Not recorded"&&d.topics.includes(t))))?1:.12)}
 function threads(){const E=[],H=[];Object.keys(tc).forEach(t=>{if(!F.topic.has(t))return;const ps=nodes.filter(d=>d.type==="person"&&vis.get(d.id)&&d.topics.includes(t));if(t==="Not recorded"||!HOT||!HOT.includes(t)||ps.length<2)return;const h=hubs[t];if(!h.init)return;H.push(h);ps.forEach(p=>E.push({t,cx:h.x,cy:h.y,p}))});
- tgrp.selectAll("line").data(E).join("line").attr("stroke",d=>TCOL[d.t]).attr("stroke-width",.7).attr("opacity",.3).attr("x1",d=>d.cx).attr("y1",d=>d.cy).attr("x2",d=>d.p.x).attr("y2",d=>d.p.y);
+ tgrp.selectAll("line").data(E).join("line").attr("stroke",d=>TCOL[d.t]).attr("stroke-width",2).attr("opacity",.3).attr("x1",d=>d.cx).attr("y1",d=>d.cy).attr("x2",d=>d.p.x).attr("y2",d=>d.p.y);
  tgrp.selectAll("circle").data(H).join("circle").attr("r",4.5).attr("fill",d=>TCOL[d.t]).attr("stroke","#fff").attr("stroke-width",1.5).attr("cx",d=>d.x).attr("cy",d=>d.y);
  tgrp.selectAll("text").data(H).join("text").attr("class","lab").attr("x",d=>d.x).attr("y",d=>d.y-8).attr("text-anchor","middle").attr("fill",d=>TCOL[d.t]).text(d=>d.t)}
 const hubs={};Object.keys(tc).forEach(t=>hubs[t]={t,x:0,y:0,vx:0,vy:0,init:0});
@@ -160,7 +164,7 @@ svg.on("click.thr",e=>{if(e.target===svg.node()){PIN=null;HOT=null;threads();app
 {const y1=document.getElementById("yr0"),yr=document.getElementById("yr"),yl=document.getElementById("yrl"),sub=()=>{document.getElementById("sub").textContent=`${Object.keys(DATA).length} states · ${nodes.filter(d=>d.type==="person"&&inYear(d.p)).length} people`},lab=()=>{yl.textContent=(YFROM===YTO?"In service in "+YTO:"In service between "+YFROM+" and "+YTO)+" (people without dates always show)";document.getElementById("yv").textContent=YFROM===YTO?YTO:YFROM+"\u2013"+YTO;const mx=new Date().getFullYear(),f=document.getElementById("fill");f.style.left=(YFROM-2000)/(mx-2000)*100+"%";f.style.width=(YTO-YFROM)/(mx-2000)*100+"%";y1.style.zIndex=YFROM>2000+(mx-2000)/2?3:1};y1.min=yr.min=2000;y1.max=yr.max=new Date().getFullYear();y1.value=YFROM;yr.value=YTO;lab();y1.oninput=()=>{YFROM=+y1.value;if(YFROM>YTO){YTO=YFROM;yr.value=YTO}lab();sub();apply()};yr.oninput=()=>{YTO=+yr.value;if(YTO<YFROM){YFROM=YTO;y1.value=YFROM}lab();sub();apply()};setTimeout(sub,0);let timer=null;const pb=document.getElementById("play"),idle="\u25B6 Play by year",stop=()=>{if(timer){clearInterval(timer);timer=null}pb.textContent=idle},set=(a,b)=>{YFROM=a;YTO=b;y1.value=a;yr.value=b;lab();sub();apply()};y1.addEventListener("input",stop);yr.addEventListener("input",stop);pb.onclick=()=>{if(timer){stop();return}const m=new Date().getFullYear();let y=(YFROM===YTO&&YTO<m)?YTO:2000;set(y,y);pb.textContent="\u275A\u275A Pause";const go=()=>{clearInterval(timer);timer=setInterval(()=>{if(y>=m){stop();return}y++;set(y,y)},320/+document.querySelector("input[name=spd]:checked").value)};go()};document.querySelectorAll("input[name=spd]").forEach(r=>r.onchange=()=>{if(timer){clearInterval(timer);pb.click();pb.click()}})}
 document.getElementById("sub").textContent=`${Object.keys(DATA).length} states · ${nodes.filter(d=>d.type==="person").length} people`;
 document.getElementById("q").oninput=e=>{F.q=e.target.value.trim();apply()};
-document.getElementById("reset").onclick=()=>{F.q="";document.getElementById("q").value="";F.cov.clear();F.topic.clear();document.querySelectorAll("#side input[type=checkbox]").forEach(c=>{c.checked=!/^\s*Not recorded/.test(c.parentNode.textContent)});Object.keys(COL).forEach(k=>{if(k!=="Not recorded")F.cov.add(k)});Object.keys(tc).forEach(k=>{if(k!=="Not recorded")F.topic.add(k)});Object.keys(DATA).forEach(k=>F.st.add(k));apply();fit()};
+document.getElementById("reset").onclick=()=>{F.q="";document.getElementById("q").value="";F.cov.clear();F.topic.clear();document.querySelectorAll("#side input[type=checkbox]").forEach(c=>{c.checked=!/^\s*Not recorded/.test(c.parentNode.textContent)});Object.keys(COL).forEach(k=>{if(k!=="Not recorded")F.cov.add(k)});Object.keys(tc).forEach(k=>{if(k!=="Not recorded")F.topic.add(k)});Object.keys(DATA).forEach(k=>F.st.add(k));["cclr","tclr"].forEach(i=>{document.getElementById(i).textContent="uncheck all"});apply();fit()};
 // hover + click
 const tip=document.getElementById("tip");
 const nb=new Map();links.forEach(l=>{const a=l.source.id,b=l.target.id;(nb.get(a)||nb.set(a,new Set()).get(a)).add(b);(nb.get(b)||nb.set(b,new Set()).get(b)).add(a)});
