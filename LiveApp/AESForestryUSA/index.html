@@ -34,7 +34,7 @@ svg{position:fixed;inset:0;width:100%;height:100%;cursor:grab}svg:active{cursor:
 <h3>Layout</h3><div class="btns"><button id="reset">Reset</button></div>
 <div id="stat"></div></div>
 <div id="panel"></div><div id="tip"></div>
-<div id="hint">Drag nodes to move them · scroll to zoom · drag background to pan · double-click a node to release it</div>
+<div id="hint">Drag nodes to move them · scroll to zoom · drag background to pan</div>
 <script>
 // ---- Settings ----
 // Published-to-web CSV link of the Google Sheet. The page reads it live each time it loads.
@@ -45,10 +45,10 @@ const SHOW_CONTACT=false;
 function parseCSV(t){const rows=[];let r=[],c="",q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch=='"'){if(t[i+1]=='"'){c+='"';i++}else q=false}else c+=ch}else if(ch=='"')q=true;else if(ch==','){r.push(c);c=""}else if(ch=='\n'){r.push(c);rows.push(r);r=[];c=""}else if(ch!='\r')c+=ch}
  if(c||r.length){r.push(c);rows.push(r)}return rows}
 function fromCSV(t){const rows=parseCSV(t),h=rows[0],ix=re=>h.findIndex(x=>re.test(x));
- const I={st:ix(/^State/i),n:ix(/^Name/i),ia:ix(/^Interest/i),pi:ix(/^Programs/i),p:ix(/^Program Title/i),t:ix(/^Title Class/i),cv:ix(/^Coverage/i),g:ix(/^Geographic/i),c:ix(/^Campus/i),u:ix(/^Unit/i),e:ix(/^Email/i),ph:ix(/^Phone/i),ss:ix(/^Service Start/i),se:ix(/^Service End/i),note:ix(/^Review/i)};
+ const I={st:ix(/^State/i),n:ix(/^Name/i),ia:ix(/^(General Focus|Interest)/i),pi:ix(/^Programs/i),p:ix(/^Program Title/i),t:ix(/^Title Class/i),cv:ix(/^Coverage/i),g:ix(/^Geographic/i),c:ix(/^Campus/i),u:ix(/^Unit/i),e:ix(/^Email/i),ph:ix(/^Phone/i),ss:ix(/^Service Start/i),se:ix(/^Service End/i),note:ix(/^Review/i)};
  const D={};rows.slice(1).forEach(x=>{const s=(x[I.st]||"").trim(),n=(x[I.n]||"").trim();if(!s||!n)return;const o={n};const put=(k,v)=>{v=(v||"").trim();if(v)o[k]=v};
   put("p",x[I.p]);put("t",x[I.t]);put("c",x[I.c]);put("u",x[I.u]);put("g",x[I.g]);put("cv",x[I.cv]);if(SHOW_CONTACT){put("e",x[I.e]);put("ph",x[I.ph])}
-  const i=[x[I.ia],x[I.pi]].map(v=>(v||"").trim()).filter(Boolean).join("; ");if(i)o.i=i;put("note",x[I.note]);
+  put("i",x[I.ia]);put("pr",x[I.pi]);put("note",x[I.note]);
   const a=(x[I.ss]||"").trim();if(/^\d{4}$/.test(a))o.ss=+a;const b=(x[I.se]||"").trim();if(/^\d{4}$/.test(b))o.se=b;(D[s]=D[s]||[]).push(o)});return D}
 (async()=>{const sub=document.getElementById("sub");sub.textContent="Loading sheet...";
  try{const r=await fetch(CSV_URL);if(!r.ok)throw new Error("HTTP "+r.status);const D=fromCSV(await r.text());if(!Object.keys(D).length)throw new Error("No rows found");start(D)}
@@ -92,7 +92,7 @@ const sim=d3.forceSimulation(nodes)
  .on("tick",()=>{link.attr("x1",d=>d.source.x).attr("y1",d=>d.source.y).attr("x2",d=>d.target.x).attr("y2",d=>d.target.y);node.attr("transform",d=>`translate(${d.x},${d.y})`)});
 node.call(d3.drag().on("start",(e,d)=>{if(!e.active)sim.alphaTarget(.3).restart();d.fx=d.x;d.fy=d.y})
  .on("drag",(e,d)=>{d.fx=e.x;d.fy=e.y}).on("end",(e,d)=>{if(!e.active)sim.alphaTarget(0)}));
-node.on("dblclick",(e,d)=>{d.fx=d.fy=null;sim.alpha(.4).restart();e.stopPropagation()});
+
 
 const GEO={"Alabama":[32.8,-86.8],"Alaska":[64.0,-152.0],"Arizona":[34.2,-111.7],"Arkansas":[34.9,-92.4],"California":[37.2,-119.5],"Colorado":[39.0,-105.5],"Connecticut":[41.6,-72.7],"Delaware":[39.0,-75.5],"District of Columbia":[38.9,-77.0],"Florida":[28.6,-82.4],"Georgia":[32.7,-83.4],"Hawaii":[20.8,-156.3],"Idaho":[44.4,-114.6],"Illinois":[40.0,-89.2],"Indiana":[39.9,-86.3],"Iowa":[42.1,-93.5],"Kansas":[38.5,-98.4],"Kentucky":[37.5,-85.3],"Louisiana":[31.0,-92.0],"Maine":[45.3,-69.2],"Maryland":[39.0,-76.8],"Massachusetts":[42.3,-71.8],"Michigan":[44.3,-85.4],"Minnesota":[46.3,-94.3],"Mississippi":[32.7,-89.7],"Missouri":[38.4,-92.5],"Montana":[47.0,-109.6],"Nebraska":[41.5,-99.8],"Nevada":[39.3,-116.6],"New Hampshire":[43.7,-71.6],"New Jersey":[40.1,-74.7],"New Mexico":[34.4,-106.1],"New York":[42.9,-75.5],"North Carolina":[35.5,-79.4],"North Dakota":[47.5,-100.5],"Ohio":[40.3,-82.8],"Oklahoma":[35.6,-97.5],"Oregon":[43.9,-120.6],"Pennsylvania":[40.9,-77.8],"Rhode Island":[41.7,-71.5],"South Carolina":[33.9,-80.9],"South Dakota":[44.4,-100.2],"Tennessee":[35.8,-86.3],"Texas":[31.5,-99.3],"Utah":[39.3,-111.7],"Vermont":[44.0,-72.7],"Virginia":[37.5,-78.8],"Washington":[47.4,-120.5],"West Virginia":[38.6,-80.6],"Wisconsin":[44.6,-89.9],"Wyoming":[43.0,-107.5],"Puerto Rico":[18.2,-66.5],"U.S. Virgin Islands":[18.3,-64.8]};
 const PROJ=d3.geoAlbersUsa().scale(2600).translate([0,0]);const PROJ2=d3.geoAlbers().scale(2600).translate([0,0]);
@@ -103,7 +103,7 @@ function geoPos(name){if(PAC[name]){const h=geoPos("Hawaii");return [h[0]+PAC[na
 const NUDGE={"Vermont":[-30,-6],"New Hampshire":[18,-14],"Massachusetts":[14,6],"Connecticut":[-8,22],"Rhode Island":[34,24],"Maine":[14,-12],"New Jersey":[12,6],"Delaware":[14,18],"Maryland":[-14,12],"District of Columbia":[4,34],"West Virginia":[-14,0]};
 // state filter / fade
 const F={cov:new Set(Object.keys(COL).filter(k=>k!=="Not recorded")),topic:new Set(),st:new Set(Object.keys(DATA)),q:""};
-const T=p=>[p.n,p.t,p.c,p.p,p.i].join(" ").toLowerCase();
+const T=p=>[p.n,p.t,p.c,p.p,p.i,p.pr].join(" ").toLowerCase();
 function placeRing(all){const ORD=Object.keys(COL),by={};nodes.forEach(d=>{if(d.type==="person"&&vis.get(d.id)!==false)(by[d.st]=by[d.st]||[]).push(d)});
  Object.values(by).forEach(l=>{l.sort((x,y)=>ORD.indexOf(x.cv)-ORD.indexOf(y.cv)||(x.p.t||"").localeCompare(y.p.t||"")||x.name.localeCompare(y.name));const s=byId["S:"+l[0].st],n=l.length;if(!isFinite(s.x))return;const r=22+Math.sqrt(Math.max(s.cnt??s.total,1))*11+n*.6;l.forEach((d,i)=>{if(all||d._nv){const a=-Math.PI/2+2*Math.PI*i/n;d.x=s.x+r*Math.cos(a);d.y=s.y+r*Math.sin(a);d.vx=d.vy=0}})});nodes.forEach(d=>{d._nv=false})}
 const vis=new Map();
@@ -172,7 +172,7 @@ function show(d){
  const f=(k,v)=>v?`<dt>${k}</dt><dd>${esc(v)}</dd>`:"";
  if(d.type==="state"){const ps=DATA[d.name].filter(inYear);el.innerHTML=`<span class="x" onclick="this.parentNode.style.display='none'">✕</span><h2>${esc(d.name)}</h2><div class="sub">${ps.length?ps.length+" people listed":"No staff found yet"}</div>`+ps.map(p=>`<div style="margin-top:6px">${esc(p.n)}${p.t?`<div style="font-size:12px;color:var(--mute)">${esc(p.t)}</div>`:""}</div>`).join("");return}
  const p=d.p;el.innerHTML=`<span class="x" onclick="this.parentNode.style.display='none'">✕</span><h2>${esc(p.n)}</h2><div class="sub">${esc(d.st)}</div><dl>`+
- f("Title",p.t)+f("Program area",p.p)+f("Interest areas / programs",p.i)+f("Coverage",p.cv)+f("Geographic assignment",p.g)+f("Institution",p.c)+f("Unit",p.u)+(p.e?`<dt>Email</dt><dd><a href="mailto:${esc(p.e)}">${esc(p.e)}</a></dd>`:"")+f("Phone",p.ph)+`</dl>`+(p.note?`<div class="note">Review: ${esc(p.note)}</div>`:"");
+ f("Title",p.t)+f("Program area",p.p)+f("Interest areas",p.i)+f("Programs",p.pr)+f("Coverage",p.cv)+f("Geographic assignment",p.g)+f("Institution",p.c)+f("Unit",p.u)+(p.e?`<dt>Email</dt><dd><a href="mailto:${esc(p.e)}">${esc(p.e)}</a></dd>`:"")+f("Phone",p.ph)+`</dl>`+(p.note?`<div class="note">Review: ${esc(p.note)}</div>`:"");
 }
 function fit(){const xs=nodes.map(d=>d.x),ys=nodes.map(d=>d.y);const x0=d3.min(xs),x1=d3.max(xs),y0=d3.min(ys),y1=d3.max(ys);const w=W()-300,h=H();const k=Math.min(2,.92*Math.min(w/(x1-x0||1),h/(y1-y0||1)));
  svg.transition().duration(600).call(zoom.transform,d3.zoomIdentity.translate(300+w/2-k*(x0+x1)/2,h/2-k*(y0+y1)/2).scale(k))}
