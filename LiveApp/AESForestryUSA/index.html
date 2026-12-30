@@ -6,7 +6,7 @@
 :root{--bg:#f6f4ee;--ink:#1f2a24;--mute:#6b766f;--line:#cfd6d0;--green:#1f4e3d}
 *{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;font:13px/1.4 system-ui,sans-serif;background:var(--bg);color:var(--ink)}
 svg{position:fixed;inset:0;width:100%;height:100%;cursor:grab}svg:active{cursor:grabbing}
-#side{position:fixed;top:12px;left:12px;bottom:12px;width:260px;background:#fffffff2;border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto;z-index:2;box-shadow:0 4px 18px #0001}
+#side{position:fixed;top:38px;left:12px;bottom:12px;width:260px;background:#fffffff2;border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto;z-index:2;box-shadow:0 4px 18px #0001}
 #side h1{font-size:15px;margin:0 0 2px;color:var(--green)}#side .sub{color:var(--mute);margin-bottom:10px}
 #side h3{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);margin:14px 0 6px}
 #side input[type=search]{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px}
@@ -14,7 +14,7 @@ svg{position:fixed;inset:0;width:100%;height:100%;cursor:grab}svg:active{cursor:
 .box,#states{max-height:170px;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:4px 6px}.box .row span:nth-child(2){flex:1}
 .btns{display:flex;gap:6px;margin-top:12px}.btns button{flex:1;padding:6px;border:1px solid var(--line);background:#fff;border-radius:6px;cursor:pointer}.btns button:hover{background:#eef2ee}
 #stat{margin-top:8px;color:var(--mute)}
-#panel{position:fixed;top:12px;right:12px;width:310px;max-height:calc(100% - 24px);overflow:auto;background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px;display:none;z-index:2;box-shadow:0 4px 18px #0001}
+#panel{position:fixed;top:38px;right:12px;width:310px;max-height:calc(100% - 50px);overflow:auto;background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px;display:none;z-index:2;box-shadow:0 4px 18px #0001}
 #panel h2{margin:0 0 2px;font-size:16px}#panel .sub{color:var(--mute);margin-bottom:6px}
 #panel dt{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);margin-top:8px}#panel dd{margin:0}
 #panel .x{position:absolute;top:8px;right:12px;cursor:pointer;color:var(--mute)}
@@ -23,8 +23,10 @@ svg{position:fixed;inset:0;width:100%;height:100%;cursor:grab}svg:active{cursor:
 #hint{position:fixed;bottom:14px;left:292px;color:var(--mute);font-size:12px}
 .link{stroke:#aab5ad;stroke-opacity:.55}
 .dual{position:relative;height:22px}.dual .trk{position:absolute;left:0;right:0;top:9px;height:4px;border-radius:2px;background:var(--line)}.dual #fill{position:absolute;top:0;height:4px;border-radius:2px;background:#1f4d3a}.dual input{position:absolute;left:0;top:0;width:100%;height:22px;margin:0;background:none;pointer-events:none;-webkit-appearance:none;appearance:none}.dual input::-webkit-slider-runnable-track{background:none;height:22px}.dual input::-webkit-slider-thumb{-webkit-appearance:none;pointer-events:auto;width:16px;height:16px;border-radius:50%;background:#fff;border:2px solid #1f4d3a;margin-top:3px;cursor:pointer}.dual input::-moz-range-track{background:none}.dual input::-moz-range-thumb{pointer-events:auto;width:12px;height:12px;border-radius:50%;background:#fff;border:2px solid #1f4d3a;cursor:pointer}
+#disc{position:fixed;top:0;left:0;right:0;height:26px;line-height:26px;text-align:center;font-size:12px;background:#fff4dc;color:#7a4b00;border-bottom:1px solid #e6cf9a;z-index:5}
 .lab{font-size:11px;pointer-events:none;paint-order:stroke;stroke:var(--bg);stroke-width:3px}
 </style></head><body>
+<div id="disc">For demonstration purposes only, user to verify accuracy of all information.</div>
 <svg id="s"></svg>
 <div id="side"><h1>Forestry extension network</h1><div class="sub" id="sub"></div>
 <input id="q" type="search" placeholder="Search name, title, campus...">
@@ -76,18 +78,18 @@ const svg=d3.select("#s"),g=svg.append("g");
 const zoom=d3.zoom().scaleExtent([.1,6]).on("zoom",e=>{g.attr("transform",e.transform);K=e.transform.k;labels()});let K=1;
 svg.call(zoom).on("dblclick.zoom",null);
 const link=g.append("g").selectAll("line").data(links).join("line").attr("class","link").attr("stroke-width",1);
-const R=d=>d.type==="state"?(d.cnt===undefined?d.total:d.cnt)?8+Math.sqrt(d.cnt===undefined?d.total:d.cnt)*3.4:7:5;
+const R=d=>d.type==="state"?(d.cnt===undefined?d.total:d.cnt)?8+Math.sqrt(d.cnt===undefined?d.total:d.cnt)*3.4:7:6;
 const fill=d=>d.type==="state"?(d.total?"#1f4e3d":"#b4b9b5"):COL[d.cv];
 const node=g.append("g").selectAll("g").data(nodes).join("g").style("cursor","pointer");
 node.append("circle").attr("r",R).attr("fill",fill).attr("stroke","#fff").attr("stroke-width",1.5);
 const lab=node.append("text").attr("class","lab").attr("dy",d=>R(d)+11).attr("text-anchor","middle").text(d=>d.name);
 const sim=d3.forceSimulation(nodes)
- .force("link",d3.forceLink(links).id(d=>d.id).distance(d=>22+Math.sqrt(d.source.total||1)*11).strength(.9))
+ .force("link",d3.forceLink(links).id(d=>d.id).distance(d=>20+Math.sqrt(d.source.total||1)*9.75).strength(.9))
  .force("charge",d3.forceManyBody().strength(d=>d.type==="state"?-260:-40))
  .force("collide",d3.forceCollide().radius(d=>R(d)+3))
  .force("ring",(()=>{const ORD=Object.keys(COL),by={};nodes.forEach(d=>{if(d.type==="person")(by[d.st]=by[d.st]||[]).push(d)});
   Object.values(by).forEach(l=>{l.sort((x,y)=>ORD.indexOf(x.cv)-ORD.indexOf(y.cv)||(x.p.t||"").localeCompare(y.p.t||"")||x.name.localeCompare(y.name));l.forEach((d,i)=>d.ang=-Math.PI/2+2*Math.PI*i/l.length)});
-  return al=>{const k=.12*Math.max(al,.15);Object.values(by).forEach(l=>{const v=l.filter(d=>vis.get(d.id)!==false&&d.x!==undefined);v.forEach((d,i)=>{const s=byId["S:"+d.st],n=v.length,r=22+Math.sqrt(Math.max(s.cnt??s.total,1))*11+n*.6,a=-Math.PI/2+2*Math.PI*i/n;d.vx+=(s.x+r*Math.cos(a)-d.x)*k;d.vy+=(s.y+r*Math.sin(a)-d.y)*k})})}})())
+  return al=>{const k=.12*Math.max(al,.15);Object.values(by).forEach(l=>{const v=l.filter(d=>vis.get(d.id)!==false&&d.x!==undefined);v.forEach((d,i)=>{const s=byId["S:"+d.st],n=v.length,r=20+Math.sqrt(Math.max(s.cnt??s.total,1))*9.75+n*.75,a=-Math.PI/2+2*Math.PI*i/n;d.vx+=(s.x+r*Math.cos(a)-d.x)*k;d.vy+=(s.y+r*Math.sin(a)-d.y)*k})})}})())
  .force("x",d3.forceX(0).strength(.03)).force("y",d3.forceY(0).strength(.03))
  .on("tick",()=>{link.attr("x1",d=>d.source.x).attr("y1",d=>d.source.y).attr("x2",d=>d.target.x).attr("y2",d=>d.target.y);node.attr("transform",d=>`translate(${d.x},${d.y})`)});
 node.call(d3.drag().on("start",(e,d)=>{if(!e.active)sim.alphaTarget(.3).restart();d.fx=d.x;d.fy=d.y})
@@ -105,7 +107,7 @@ const NUDGE={"Vermont":[-30,-6],"New Hampshire":[18,-14],"Massachusetts":[14,6],
 const F={cov:new Set(Object.keys(COL).filter(k=>k!=="Not recorded")),topic:new Set(),st:new Set(Object.keys(DATA)),q:""};
 const T=p=>[p.n,p.t,p.c,p.p,p.i,p.pr].join(" ").toLowerCase();
 function placeRing(all){const ORD=Object.keys(COL),by={};nodes.forEach(d=>{if(d.type==="person"&&vis.get(d.id)!==false)(by[d.st]=by[d.st]||[]).push(d)});
- Object.values(by).forEach(l=>{l.sort((x,y)=>ORD.indexOf(x.cv)-ORD.indexOf(y.cv)||(x.p.t||"").localeCompare(y.p.t||"")||x.name.localeCompare(y.name));const s=byId["S:"+l[0].st],n=l.length;if(!isFinite(s.x))return;const r=22+Math.sqrt(Math.max(s.cnt??s.total,1))*11+n*.6;l.forEach((d,i)=>{if(all||d._nv){const a=-Math.PI/2+2*Math.PI*i/n;d.x=s.x+r*Math.cos(a);d.y=s.y+r*Math.sin(a);d.vx=d.vy=0}})});nodes.forEach(d=>{d._nv=false})}
+ Object.values(by).forEach(l=>{l.sort((x,y)=>ORD.indexOf(x.cv)-ORD.indexOf(y.cv)||(x.p.t||"").localeCompare(y.p.t||"")||x.name.localeCompare(y.name));const s=byId["S:"+l[0].st],n=l.length;if(!isFinite(s.x))return;const r=20+Math.sqrt(Math.max(s.cnt??s.total,1))*9.75+n*.75;l.forEach((d,i)=>{if(all||d._nv){const a=-Math.PI/2+2*Math.PI*i/n;d.x=s.x+r*Math.cos(a);d.y=s.y+r*Math.sin(a);d.vx=d.vy=0}})});nodes.forEach(d=>{d._nv=false})}
 const vis=new Map();
 function apply(){
  const q=F.q.toLowerCase();let shown=0,tot=0;const cnt={};
@@ -116,7 +118,7 @@ function apply(){
  placeRing(false);
  node.filter(d=>d.type==="state").select("circle").transition().duration(400).attr("r",R);
  lab.filter(d=>d.type==="state").attr("dy",d=>R(d)+11).text(d=>d.cnt?`${d.name} (${d.cnt})`:d.name);
- sim.force("link").distance(d=>22+Math.sqrt(Math.max(d.source.cnt??d.source.total,1))*11);
+ sim.force("link").distance(d=>20+Math.sqrt(Math.max(d.source.cnt??d.source.total,1))*9.75);
  sim.force("collide").radius(d=>R(d)+3);
  if(!window._first){window._first=1}else sim.alpha(.35).restart();
  node.style("opacity",d=>vis.get(d.id)?1:(d.type==="person"&&!F.cov.has(d.cv))?0:.07).style("pointer-events",d=>vis.get(d.id)?"all":"none");
@@ -144,7 +146,8 @@ let HOT=null,PIN=null;
 function hl(d){node.style("opacity",x=>vis.get(x.id)&&(x===d||x.id==="S:"+d.st||(x.type==="person"&&x.topics.some(t=>t!=="Not recorded"&&d.topics.includes(t))))?1:.12)}
 function threads(){const E=[],H=[];Object.keys(tc).forEach(t=>{if(!F.topic.has(t))return;const ps=nodes.filter(d=>d.type==="person"&&vis.get(d.id)&&d.topics.includes(t));if(t==="Not recorded"||!HOT||!HOT.includes(t)||ps.length<2)return;const h=hubs[t];if(!h.init)return;H.push(h);ps.forEach(p=>E.push({t,cx:h.x,cy:h.y,p}))});
  tgrp.selectAll("line").data(E).join("line").attr("stroke",d=>TCOL[d.t]).attr("stroke-width",.7).attr("opacity",.3).attr("x1",d=>d.cx).attr("y1",d=>d.cy).attr("x2",d=>d.p.x).attr("y2",d=>d.p.y);
- tgrp.selectAll("circle").data(H).join("circle").attr("r",4.5).attr("fill",d=>TCOL[d.t]).attr("stroke","#fff").attr("stroke-width",1.5).attr("cx",d=>d.x).attr("cy",d=>d.y)}
+ tgrp.selectAll("circle").data(H).join("circle").attr("r",4.5).attr("fill",d=>TCOL[d.t]).attr("stroke","#fff").attr("stroke-width",1.5).attr("cx",d=>d.x).attr("cy",d=>d.y);
+ tgrp.selectAll("text").data(H).join("text").attr("class","lab").attr("x",d=>d.x).attr("y",d=>d.y-8).attr("text-anchor","middle").attr("fill",d=>TCOL[d.t]).text(d=>d.t)}
 const hubs={};Object.keys(tc).forEach(t=>hubs[t]={t,x:0,y:0,vx:0,vy:0,init:0});
 function hubForce(alpha){const act=[];Object.keys(tc).forEach(t=>{if(!F.topic.has(t))return;const ps=nodes.filter(d=>d.type==="person"&&vis.get(d.id)&&d.topics.includes(t));if(t==="Not recorded"||ps.length<2||!ps.every(p=>isFinite(p.x)))return;const h=hubs[t],cx=d3.mean(ps,d=>d.x),cy=d3.mean(ps,d=>d.y);if(!h.init){h.x=cx;h.y=cy;h.init=1}h.vx+=(cx-h.x)*.03;h.vy+=(cy-h.y)*.03;act.push([h,ps])});
  for(let i=0;i<act.length;i++)for(let j=i+1;j<act.length;j++){const a=act[i][0],b=act[j][0],dx=a.x-b.x,dy=a.y-b.y,d=Math.sqrt(dx*dx+dy*dy)||1;if(d<300){const f=(300-d)*.004;a.vx+=dx/d*f;a.vy+=dy/d*f;b.vx-=dx/d*f;b.vy-=dy/d*f}}
