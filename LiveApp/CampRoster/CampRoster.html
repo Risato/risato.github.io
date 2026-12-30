@@ -16,6 +16,15 @@
       <script src="https://oss.maxcdn.com/html5shiv/3.7.2/html5shiv.min.js"></script>
       <script src="https://oss.maxcdn.com/respond/1.4.2/respond.min.js"></script>
     <![endif]-->
+  <style>
+    #photo-gallery { margin: 30px 0; padding-top: 10px; border-top: 1px solid #ddd; }
+    #photo-gallery h3 { margin: 10px 0 15px; }
+    #photo-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; }
+    .photo-thumb { display: block; width: 100%; padding: 6px; background: #fff; border: 1px solid #ddd; border-radius: 4px; text-align: center; cursor: zoom-in; }
+    .photo-thumb:hover, .photo-thumb:focus { border-color: #337ab7; box-shadow: 0 1px 6px rgba(0,0,0,0.2); }
+    .photo-thumb img { display: block; width: 100%; height: 125px; object-fit: contain; background: #f5f5f5; font-size: 12px; color: #777; }
+    .photo-thumb span { display: block; padding-top: 6px; font-weight: bold; }
+  </style>
   </head>
 
   <body>
@@ -28,6 +37,11 @@
       <div id='table-container'></div>
       <div id='photo-viewer' style='display:none; text-align:center; margin:20px 0;'>
         <img id='photo-viewer-img' alt='Camp photo' title='Click to enlarge' onclick='popOut()' style='max-width:100%; max-height:80vh; cursor:zoom-in;'>
+      </div>
+      <!-- Thumbnails: one per camp photo, filled in from the roster below -->
+      <div id='photo-gallery' style='display:none;'>
+        <h3>Camp Photos by Year</h3>
+        <div id='photo-thumbs'></div>
       </div>
       <div id='photo-popout' onclick='closePopOut()' style='display:none; position:fixed; top:0; right:0; bottom:0; left:0; z-index:1000; background:rgba(0,0,0,0.9); cursor:zoom-out; overflow:auto; padding:20px;'>
         <button type='button' onclick='closePopOut()' aria-label='Close' title='Close' style='position:fixed; top:10px; right:18px; z-index:1001; background:none; border:0; color:#fff; font-size:44px; line-height:1; cursor:pointer;'>&times;</button>
@@ -60,8 +74,23 @@
     viewer.style.display = 'block';
   }
   function popOut(){
-    document.getElementById('photo-popout-img').src = document.getElementById('photo-viewer-img').src;
+    openPopOut(document.getElementById('photo-viewer-img').src);
+  }
+  function openPopOut(link){
+    setZoom(false);
+    document.getElementById('photo-popout-img').src = link;
     document.getElementById('photo-popout').style.display = 'flex';
+  }
+  // In the pop-out, clicking the photo switches between fit-to-screen and full size
+  function setZoom(full){
+    var img = document.getElementById('photo-popout-img');
+    img.style.maxWidth = img.style.maxHeight = full ? 'none' : '100%';
+    img.style.flexShrink = full ? '0' : '';
+    img.style.cursor = full ? 'zoom-out' : 'zoom-in';
+  }
+  function zoomPhoto(e){
+    e.stopPropagation();   // keep the pop-out open
+    setZoom(e.target.style.maxWidth !== 'none');
   }
   function closePopOut(){
     document.getElementById('photo-popout').style.display = 'none';
@@ -74,6 +103,38 @@
       return "";
   }
 
+  // Build one thumbnail for each different photo link, newest year first
+  function buildGallery(rows){
+    var photos = {};
+    rows.slice(1).forEach(function (row) {   // skip the header row
+      var year = String(row[2] || '').trim(), link = String(row[3] || '').trim();
+      if (link && !photos[link]) photos[link] = year;
+    });
+    var links = Object.keys(photos).sort(function (a, b) {
+      return photos[b].localeCompare(photos[a], undefined, {numeric: true});
+    });
+    var box = document.getElementById('photo-thumbs');
+    links.forEach(function (link) {
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'photo-thumb';
+      button.title = 'Click to enlarge';
+      button.onclick = function () { openPopOut(link); };
+      var img = document.createElement('img');
+      img.loading = 'lazy';   // only load a photo when it is scrolled near
+      img.decoding = 'async';
+      img.alt = 'Camp ' + photos[link] + ' photo';
+      img.onerror = function () { img.alt = 'Photo not found'; };
+      img.src = link;
+      var label = document.createElement('span');
+      label.textContent = photos[link];
+      button.appendChild(img);
+      button.appendChild(label);
+      box.appendChild(button);
+    });
+    if (links.length) document.getElementById('photo-gallery').style.display = 'block';
+  }
+
   // Read the roster from the Excel file, turn its first sheet into CSV, and give that to the table
   fetch('https://www.rickysatomi.com/LiveApp/CampRoster/roster.xlsx')
     .then(function (response) { return response.arrayBuffer(); })
@@ -82,6 +143,7 @@
       var sheet = workbook.Sheets[workbook.SheetNames[0]];
       sheet['!ref'] = sheet['!ref'].replace(/:[A-Z]+/, ':E');   // read only columns A-E
       var csv = XLSX.utils.sheet_to_csv(sheet, {blankrows: false});
+      buildGallery(XLSX.utils.sheet_to_json(sheet, {header: 1, raw: false, blankrows: false}));
 
       CsvToHtmlTable.init({
         csv_path: URL.createObjectURL(new Blob([csv], {type: 'text/csv'})),
