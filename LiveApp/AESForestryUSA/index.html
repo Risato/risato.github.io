@@ -85,13 +85,13 @@ const zoom=d3.zoom().scaleExtent([.1,6]).on("zoom",e=>{g.attr("transform",e.tran
 svg.call(zoom).on("dblclick.zoom",null);
 const link=g.append("g").selectAll("line").data(links).join("line").attr("class","link").attr("stroke-width",1);
 const rp=d=>{const t=(byId["S:"+d.st]||{}).total||0;return t>=15?4.5:t>=8?5.5:6.5};
-const R=d=>d.type==="state"?(d.cnt===undefined?d.total:d.cnt)?8+Math.sqrt(d.cnt===undefined?d.total:d.cnt)*3.4:7:rp(d);
+const R=d=>d.type==="state"?(d.cnt===undefined?d.total:d.cnt)?12+Math.sqrt(d.cnt===undefined?d.total:d.cnt)*3.4:16:rp(d);
 const fill=d=>d.type==="state"?(d.total?"#1f4e3d":"#b4b9b5"):COL[d.cv];
 const node=g.append("g").selectAll("g").data(nodes).join("g").style("cursor","pointer");
 node.append("circle").attr("r",R).attr("fill",fill).attr("stroke","#fff").attr("stroke-width",1.5);
 const lab=node.append("text").attr("class","lab").attr("dy",d=>R(d)+11).attr("text-anchor","middle").text(d=>d.name);
 const AB={"Alabama":"AL","Alaska":"AK","Arizona":"AZ","Arkansas":"AR","California":"CA","Colorado":"CO","Connecticut":"CT","Delaware":"DE","Florida":"FL","Georgia":"GA","Hawaii":"HI","Idaho":"ID","Illinois":"IL","Indiana":"IN","Iowa":"IA","Kansas":"KS","Kentucky":"KY","Louisiana":"LA","Maine":"ME","Maryland":"MD","Massachusetts":"MA","Michigan":"MI","Minnesota":"MN","Mississippi":"MS","Missouri":"MO","Montana":"MT","Nebraska":"NE","Nevada":"NV","New Hampshire":"NH","New Jersey":"NJ","New Mexico":"NM","New York":"NY","North Carolina":"NC","North Dakota":"ND","Ohio":"OH","Oklahoma":"OK","Oregon":"OR","Pennsylvania":"PA","Rhode Island":"RI","South Carolina":"SC","South Dakota":"SD","Tennessee":"TN","Texas":"TX","Utah":"UT","Vermont":"VT","Virginia":"VA","Washington":"WA","West Virginia":"WV","Wisconsin":"WI","Wyoming":"WY","District of Columbia":"DC","Guam":"GU","American Samoa":"AS","Northern Mariana Islands":"MP","Puerto Rico":"PR","U.S. Virgin Islands":"VI"};
-node.filter(d=>d.type==="state").append("text").attr("text-anchor","middle").attr("dy",".35em").attr("fill","#fff").style("font-size","9px").style("font-weight","700").style("pointer-events","none").text(d=>AB[d.name]||d.name.slice(0,2).toUpperCase());
+node.filter(d=>d.type==="state").append("text").attr("class","ab").attr("text-anchor","middle").attr("dy",".35em").attr("fill","#fff").style("font-size",d=>Math.round(R(d)*.72)+"px").style("font-weight","700").style("pointer-events","none").text(d=>AB[d.name]||d.name.slice(0,2).toUpperCase());
 const sim=d3.forceSimulation(nodes)
  .force("link",d3.forceLink(links).id(d=>d.id).distance(d=>20+Math.sqrt(d.source.total||1)*9.75).strength(.9))
  .force("charge",d3.forceManyBody().strength(d=>d.type==="state"?-260:-40))
@@ -125,7 +125,7 @@ function apply(){
  });
  nodes.forEach(d=>{if(d.type==="state"){d.cnt=cnt[d.name]||0;vis.set(d.id,F.st.has(d.name)&&(!q||cnt[d.name]))}});
  placeRing(false);
- node.filter(d=>d.type==="state").select("circle").transition().duration(400).attr("r",R);
+ node.filter(d=>d.type==="state").select("circle").transition().duration(400).attr("r",R);node.filter(d=>d.type==="state").select("text.ab").style("font-size",d=>Math.round(R(d)*.72)+"px");
  lab.filter(d=>d.type==="state").attr("dy",d=>R(d)+11).text(d=>d.cnt?`${d.name} (${d.cnt})`:d.name);
  sim.force("link").distance(d=>20+Math.sqrt(Math.max(d.source.cnt??d.source.total,1))*9.75);
  sim.force("collide").radius(d=>R(d)+3);
@@ -153,9 +153,9 @@ d3.selectAll("#titles .row").each(function(){const r=d3.select(this),k=r.select(
 function bulk(btnId,boxSel,set,all){const b=document.getElementById(btnId);b.onclick=e=>{e.preventDefault();const on=b.textContent==="check all";set.clear();if(on)all().forEach(k=>set.add(k));document.querySelectorAll(boxSel+" input[type=checkbox]").forEach(c=>{c.checked=on});b.textContent=on?"uncheck all":"check all";apply()}}
 bulk("cclr","#cov",F.cov,()=>Object.keys(COL));bulk("tclr","#titles",F.topic,()=>Object.keys(tc));
 const tgrp=g.insert("g",":first-child").style("pointer-events","none");
-const SHAPES_URL="https://tigerweb.geo.census.gov/arcgis/rest/services/Generalized_ACS2025/State_County/MapServer/4/query?where=1%3D1&outFields=STUSAB&outSR=4326&f=geojson";
+const SHAPES_URL="https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer/0/query?where=1%3D1&outFields=BASENAME&outSR=4326&maxAllowableOffset=0.02&geometryPrecision=3&f=geojson";
 const shp=g.insert("g",":first-child").style("pointer-events","none");
-fetch(SHAPES_URL).then(r=>r.json()).then(j=>{const P=d3.geoPath(PROJ).digits(1);shp.selectAll("path").data(j.features).join("path").attr("d",P).attr("fill","#e8ece4").attr("stroke","#d3dad1").attr("stroke-width",.8)}).catch(()=>{});
+fetch(SHAPES_URL).then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}).then(j=>{if(!j.features)throw new Error(JSON.stringify(j).slice(0,200));const P=d3.geoPath(PROJ).digits(1);shp.selectAll("path").data(j.features).join("path").attr("d",P).attr("fill","#e8ece4").attr("stroke","#d3dad1").attr("stroke-width",.8)}).catch(e=>console.error("State outlines failed to load from Census TIGERweb:",e));
 let HOT=null,PIN=null,HOVT=null,PINROW=null;
 function hl(d){node.style("opacity",x=>vis.get(x.id)&&(x===d||x.id==="S:"+d.st||(x.type==="person"&&x.topics.some(t=>t!=="Not recorded"&&d.topics.includes(t))))?1:.12)}
 function threads(){const E=[],H=[];Object.keys(tc).forEach(t=>{if(!F.topic.has(t))return;const ps=nodes.filter(d=>d.type==="person"&&vis.get(d.id)&&d.topics.includes(t));if(t==="Not recorded"||!HOT||!HOT.includes(t)||ps.length<2)return;const h=hubs[t];if(!h.init)return;H.push(h);ps.forEach(p=>E.push({t,cx:h.x,cy:h.y,p}))});
