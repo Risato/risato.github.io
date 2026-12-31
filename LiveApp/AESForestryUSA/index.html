@@ -98,231 +98,254 @@
 // Email and phone are not shown on the page. Set true to show them.
             const SHOW_CONTACT=false;
 
+// Shortcuts used throughout the script
+const CURRENT_YEAR=new Date().getFullYear();
+const byDomId=id=>document.getElementById(id);
+
 
 // ============ 1. READ THE GOOGLE SHEET ============
 // parseCSV turns the CSV text into rows. fromCSV finds each column by its header name and groups people by state:
 //   { "Oregon": [ {n, p, t, i, ...}, ... ], ... }
 // Short keys per person: n=name  p=program area  t=title  i=focus areas (the Topics)  pr=programs  cv=coverage
 //                        g=counties  c=campus  u=unit  ss=start year  se=end year  note=review note
-            function parseCSV(t){const rows=[];let r=[],c="",q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch=='"'){if(t[i+1]=='"'){c+='"';i++}else q=false}else c+=ch}else if(ch=='"')q=true;else if(ch==','){r.push(c);c=""}else if(ch=='\n'){r.push(c);rows.push(r);r=[];c=""}else if(ch!='\r')c+=ch}
-            if(c||r.length){r.push(c);rows.push(r)}return rows}
-            function fromCSV(t){const rows=parseCSV(t),h=rows[0],ix=re=>h.findIndex(x=>re.test(x));
-            const I={st:ix(/^State/i),n:ix(/^Name/i),ia:ix(/^(General Focus|Interest)/i),pi:ix(/^Programs/i),p:ix(/^Program Title/i),t:ix(/^Title/i),cv:ix(/^Coverage/i),g:ix(/^Geographic/i),c:ix(/^Campus/i),u:ix(/^Unit/i),e:ix(/^Email/i),ph:ix(/^Phone/i),ss:ix(/^Service Start/i),se:ix(/^Service End/i),note:ix(/^(Manual )?Review/i)};
-            const D={};rows.slice(1).forEach(x=>{const s=(x[I.st]||"").trim(),n=(x[I.n]||"").trim();if(!s||!n)return;const o={n};const put=(k,v)=>{v=(v||"").trim();if(v)o[k]=v};
-              put("p",x[I.p]);put("t",x[I.t]);put("c",x[I.c]);put("u",x[I.u]);put("g",x[I.g]);put("cv",x[I.cv]);if(SHOW_CONTACT){put("e",x[I.e]);put("ph",x[I.ph])}
-              put("i",x[I.ia]);put("pr",x[I.pi]);put("note",x[I.note]);
-              const a=(x[I.ss]||"").trim().slice(-4);if(/^\d{4}$/.test(a))o.ss=+a;const b=(x[I.se]||"").trim().slice(-4);if(/^\d{4}$/.test(b))o.se=b;(D[s]=D[s]||[]).push(o)});return D}
+            function parseCSV(text){const rows=[];let currentRow=[],currentCell="",insideQuotes=false;for(let i=0;i<text.length;i++){const character=text[i];if(insideQuotes){if(character=='"'){if(text[i+1]=='"'){currentCell+='"';i++}else insideQuotes=false}else currentCell+=character}else if(character=='"')insideQuotes=true;else if(character==','){currentRow.push(currentCell);currentCell=""}else if(character=='\n'){currentRow.push(currentCell);rows.push(currentRow);currentRow=[];currentCell=""}else if(character!='\r')currentCell+=character}
+            if(currentCell||currentRow.length){currentRow.push(currentCell);rows.push(currentRow)}return rows}
+            function fromCSV(csvText){const rows=parseCSV(csvText),headers=rows[0],findColumn=re=>headers.findIndex(x=>re.test(x));
+            const col={st:findColumn(/^State/i),n:findColumn(/^Name/i),ia:findColumn(/^(General Focus|Interest)/i),pi:findColumn(/^Programs/i),p:findColumn(/^Program Title/i),t:findColumn(/^Title/i),cv:findColumn(/^Coverage/i),g:findColumn(/^Geographic/i),c:findColumn(/^Campus/i),u:findColumn(/^Unit/i),e:findColumn(/^Email/i),ph:findColumn(/^Phone/i),ss:findColumn(/^Service Start/i),se:findColumn(/^Service End/i),note:findColumn(/^(Manual )?Review/i)};
+            const peopleByState={};rows.slice(1).forEach(row=>{const stateName=(row[col.st]||"").trim(),personName=(row[col.n]||"").trim();if(!stateName||!personName)return;const person={n:personName};const setField=(k,v)=>{v=(v||"").trim();if(v)person[k]=v};
+              setField("p",row[col.p]);setField("t",row[col.t]);setField("c",row[col.c]);setField("u",row[col.u]);setField("g",row[col.g]);setField("cv",row[col.cv]);if(SHOW_CONTACT){setField("e",row[col.e]);setField("ph",row[col.ph])}
+              setField("i",row[col.ia]);setField("pr",row[col.pi]);setField("note",row[col.note]);
+              const startText=(row[col.ss]||"").trim().slice(-4);if(/^\d{4}$/.test(startText))person.ss=+startText;const endText=(row[col.se]||"").trim().slice(-4);if(/^\d{4}$/.test(endText))person.se=endText;(peopleByState[stateName]=peopleByState[stateName]||[]).push(person)});return peopleByState}
 
 // Fetch the sheet, then hand the data to start(). If it fails, a message is shown in the sidebar.
-            (async()=>{const sub=document.getElementById("sub");sub.textContent="Loading sheet...";
-               try{const r=await fetch(CSV_URL);if(!r.ok)throw new Error("HTTP "+r.status);const D=fromCSV(await r.text());if(!Object.keys(D).length)throw new Error("No rows found");start(D)}
-               catch(e){sub.textContent="Could not load the Google Sheet ("+e.message+"). Check that it is still published to the web."}})();
+            (async()=>{const statusLine=byDomId("sub");statusLine.textContent="Loading sheet...";
+               try{const response=await fetch(CSV_URL);if(!response.ok)throw new Error("HTTP "+response.status);const peopleByState=fromCSV(await response.text());if(!Object.keys(peopleByState).length)throw new Error("No rows found");start(peopleByState)}
+               catch(e){statusLine.textContent="Could not load the Google Sheet ("+e.message+"). Check that it is still published to the web."}})();
 
 
 // ============ 2. START: BUILD THE PAGE ONCE DATA HAS LOADED ============
-               function start(DATA){
-                const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-                Object.keys(DATA).forEach(k=>DATA[k].forEach(p=>{p.ss=p.ss||null}));
+               function start(peopleByState){
+                const escapeHtml=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+                Object.keys(peopleByState).forEach(k=>peopleByState[k].forEach(p=>{p.ss=p.ss||null}));
 
 // Year filter: a person shows if their service overlaps the slider range. People without dates always show.
-                let YTO=new Date().getFullYear(),YFROM=YTO;const inYear=p=>{const st=+p.ss,en=/^\d{4}$/.test(p.se||"")?+p.se:Infinity;return !(st>YTO)&&YFROM<=en};
+                let yearTo=CURRENT_YEAR,yearFrom=yearTo;const inYear=person=>{const startYear=+person.ss,endYear=/^\d{4}$/.test(person.se||"")?+person.se:Infinity;return !(startYear>yearTo)&&yearFrom<=endYear};
 
 // Coverage types and their dot colours
-                const COL={"County-based":"#3b7ea1","Statewide":"#c47f2a","Program-based":"#7a5aa6","Not recorded":"#8a9a90"};
+                const COVERAGE_COLORS={"County-based":"#3b7ea1","Statewide":"#c47f2a","Program-based":"#7a5aa6","Not recorded":"#8a9a90"};
+
+// Coverage helpers: display order, which types start switched on, and which get a toggle in the sidebar
+                const COVERAGE_ORDER=Object.keys(COVERAGE_COLORS);
+                const defaultCoverageTypes=COVERAGE_ORDER.filter(k=>k!=="Not recorded"&&k!=="Program-based");
+                const listedCoverageTypes=COVERAGE_ORDER.filter(k=>k!=="Not recorded");
+
+// Layout helpers shared by the force simulation and the ring placement
+                const visibleCount=stateNode=>stateNode.cnt??stateNode.total;   // people currently shown for a state
+                const linkDistance=stateNode=>20+Math.sqrt(Math.max(visibleCount(stateNode),1))*9.75;
+                const ringRadius=(stateNode,personCount)=>linkDistance(stateNode)+personCount*.75;
+                const comparePeople=(a,b)=>COVERAGE_ORDER.indexOf(a.cv)-COVERAGE_ORDER.indexOf(b.cv)||(a.p.t||"").localeCompare(b.p.t||"")||a.name.localeCompare(b.name);
+                const closePopup=()=>{byDomId("panel").style.display="none"};
 
 // Splits "General Focus Areas" on ; or , into a clean list of topics
-                const topicsOf=p=>{const r=[];(p.i||"").split(/[;,]/).forEach(x=>{x=x.trim();if(!x)return;const k=x===x.toUpperCase()?x:x.charAt(0).toUpperCase()+x.slice(1).toLowerCase();if(!r.some(y=>y.toLowerCase()===k.toLowerCase()))r.push(k)});return r.length?r:["Not recorded"]};
+                const topicsOf=person=>{const topics=[];(person.i||"").split(/[;,]/).forEach(rawTopic=>{rawTopic=rawTopic.trim();if(!rawTopic)return;const cleanTopic=rawTopic===rawTopic.toUpperCase()?rawTopic:rawTopic.charAt(0).toUpperCase()+rawTopic.slice(1).toLowerCase();if(!topics.some(existing=>existing.toLowerCase()===cleanTopic.toLowerCase()))topics.push(cleanTopic)});return topics.length?topics:["Not recorded"]};
 
 // One node per state and per person; one link joins each person to their state
-                const nodes=[],links=[];const byId={};
-                for(const [st,ps] of Object.entries(DATA)){
-                   const sn={id:"S:"+st,type:"state",name:st,total:ps.length};nodes.push(sn);byId[sn.id]=sn;
+                const nodes=[],links=[];const nodeById={};
+                for(const [st,ps] of Object.entries(peopleByState)){
+                   const sn={id:"S:"+st,type:"state",name:st,total:ps.length};nodes.push(sn);nodeById[sn.id]=sn;
                    ps.forEach(p=>{
-                      const n={id:"P:"+st+":"+p.n,type:"person",name:p.n,st,p,topics:topicsOf(p),cv:p.cv||"Not recorded"};nodes.push(n);byId[n.id]=n;
+                      const n={id:"P:"+st+":"+p.n,type:"person",name:p.n,st,p,topics:topicsOf(p),cv:p.cv||"Not recorded"};nodes.push(n);nodeById[n.id]=n;
                   });
                    ps.forEach(p=>{
-                      const n=byId["P:"+st+":"+p.n];
+                      const n=nodeById["P:"+st+":"+p.n];
                       links.push({source:sn.id,target:n.id});
                   });
                }
 
 // ============ 3. DRAW THE GRAPH (SVG, zoom, dots, labels) ============
-               const W=()=>innerWidth,H=()=>innerHeight;
-               const svg=d3.select("#s"),g=svg.append("g");
-               const zoom=d3.zoom().scaleExtent([.1,6]).on("zoom",e=>{g.attr("transform",e.transform);K=e.transform.k;labels()});let K=1;
+               const viewWidth=()=>innerWidth,viewHeight=()=>innerHeight;
+               const svg=d3.select("#s"),graphLayer=svg.append("g");
+               const zoom=d3.zoom().scaleExtent([.1,6]).on("zoom",e=>{graphLayer.attr("transform",e.transform);zoomLevel=e.transform.k;updateLabels()});let zoomLevel=1;
                svg.call(zoom).on("dblclick.zoom",null);
-               const link=g.append("g").selectAll("line").data(links).join("line").attr("class","link").attr("stroke-width",1);
+               const linkLines=graphLayer.append("g").selectAll("line").data(links).join("line").attr("class","link").attr("stroke-width",1);
 
 // Person dot size (smaller for big states) and state dot size (grows with the number of people shown)
-               const rp=d=>{const t=(byId["S:"+d.st]||{}).total||0;return t>=15?4.5:t>=8?5.5:6.5};
-               const R=d=>d.type==="state"?(d.cnt===undefined?d.total:d.cnt)?12+Math.sqrt(d.cnt===undefined?d.total:d.cnt)*3.4:16:rp(d);
-               const fill=d=>d.type==="state"?(d.total?"#1f4e3d":"#b4b9b5"):COL[d.cv];
-               const node=g.append("g").selectAll("g").data(nodes).join("g").style("cursor","pointer");
-               node.append("circle").attr("r",R).attr("fill",fill).attr("stroke","#fff").attr("stroke-width",1.5);
-               const lab=node.append("text").attr("class","lab").attr("dy",d=>R(d)+11).attr("text-anchor","middle").text(d=>d.name);
+               const personRadius=d=>{const t=(nodeById["S:"+d.st]||{}).total||0;return t>=15?4.5:t>=8?5.5:6.5};
+               const nodeRadius=d=>d.type==="state"?visibleCount(d)?12+Math.sqrt(visibleCount(d))*3.4:16:personRadius(d);
+               const nodeFill=d=>d.type==="state"?(d.total?"#1f4e3d":"#b4b9b5"):COVERAGE_COLORS[d.cv];
+               const nodeGroups=graphLayer.append("g").selectAll("g").data(nodes).join("g").style("cursor","pointer");
+                const stateGroups=nodeGroups.filter(d=>d.type==="state");
+               nodeGroups.append("circle").attr("r",nodeRadius).attr("fill",nodeFill).attr("stroke","#fff").attr("stroke-width",1.5);
+               const labelTexts=nodeGroups.append("text").attr("class","lab").attr("dy",d=>nodeRadius(d)+11).attr("text-anchor","middle").text(d=>d.name);
+                const stateLabels=labelTexts.filter(d=>d.type==="state");
 
 // Postal abbreviations, printed inside each state dot
-               const AB={"Alabama":"AL","Alaska":"AK","Arizona":"AZ","Arkansas":"AR","California":"CA","Colorado":"CO","Connecticut":"CT","Delaware":"DE","Florida":"FL","Georgia":"GA","Hawaii":"HI","Idaho":"ID","Illinois":"IL","Indiana":"IN","Iowa":"IA","Kansas":"KS","Kentucky":"KY","Louisiana":"LA","Maine":"ME","Maryland":"MD","Massachusetts":"MA","Michigan":"MI","Minnesota":"MN","Mississippi":"MS","Missouri":"MO","Montana":"MT","Nebraska":"NE","Nevada":"NV","New Hampshire":"NH","New Jersey":"NJ","New Mexico":"NM","New York":"NY","North Carolina":"NC","North Dakota":"ND","Ohio":"OH","Oklahoma":"OK","Oregon":"OR","Pennsylvania":"PA","Rhode Island":"RI","South Carolina":"SC","South Dakota":"SD","Tennessee":"TN","Texas":"TX","Utah":"UT","Vermont":"VT","Virginia":"VA","Washington":"WA","West Virginia":"WV","Wisconsin":"WI","Wyoming":"WY","District of Columbia":"DC","Guam":"GU","American Samoa":"AS","Northern Mariana Islands":"MP","Puerto Rico":"PR","U.S. Virgin Islands":"VI"};
-               node.filter(d=>d.type==="state").append("text").attr("class","ab").attr("text-anchor","middle").attr("dy",".35em").attr("fill","#fff").style("font-size","12px").style("font-weight","700").style("pointer-events","none").text(d=>AB[d.name]||d.name.slice(0,2).toUpperCase());
+               const STATE_ABBREVIATIONS={"Alabama":"AL","Alaska":"AK","Arizona":"AZ","Arkansas":"AR","California":"CA","Colorado":"CO","Connecticut":"CT","Delaware":"DE","Florida":"FL","Georgia":"GA","Hawaii":"HI","Idaho":"ID","Illinois":"IL","Indiana":"IN","Iowa":"IA","Kansas":"KS","Kentucky":"KY","Louisiana":"LA","Maine":"ME","Maryland":"MD","Massachusetts":"MA","Michigan":"MI","Minnesota":"MN","Mississippi":"MS","Missouri":"MO","Montana":"MT","Nebraska":"NE","Nevada":"NV","New Hampshire":"NH","New Jersey":"NJ","New Mexico":"NM","New York":"NY","North Carolina":"NC","North Dakota":"ND","Ohio":"OH","Oklahoma":"OK","Oregon":"OR","Pennsylvania":"PA","Rhode Island":"RI","South Carolina":"SC","South Dakota":"SD","Tennessee":"TN","Texas":"TX","Utah":"UT","Vermont":"VT","Virginia":"VA","Washington":"WA","West Virginia":"WV","Wisconsin":"WI","Wyoming":"WY","District of Columbia":"DC","Guam":"GU","American Samoa":"AS","Northern Mariana Islands":"MP","Puerto Rico":"PR","U.S. Virgin Islands":"VI"};
+               stateGroups.append("text").attr("class","ab").attr("text-anchor","middle").attr("dy",".35em").attr("fill","#fff").style("font-size","12px").style("font-weight","700").style("pointer-events","none").text(d=>STATE_ABBREVIATIONS[d.name]||d.name.slice(0,2).toUpperCase());
 
 // ============ 4. FORCE LAYOUT: states stay put, people orbit their state in a ring ============
-               const sim=d3.forceSimulation(nodes)
-               .force("link",d3.forceLink(links).id(d=>d.id).distance(d=>20+Math.sqrt(d.source.total||1)*9.75).strength(.9))
+               const simulation=d3.forceSimulation(nodes)
+               .force("link",d3.forceLink(links).id(d=>d.id).distance(d=>linkDistance(d.source)).strength(.9))
                .force("charge",d3.forceManyBody().strength(d=>d.type==="state"?-260:-40))
-               .force("collide",d3.forceCollide().radius(d=>R(d)+3))
-               .force("ring",(()=>{const ORD=Object.keys(COL),by={};nodes.forEach(d=>{if(d.type==="person")(by[d.st]=by[d.st]||[]).push(d)});
-                  Object.values(by).forEach(l=>{l.sort((x,y)=>ORD.indexOf(x.cv)-ORD.indexOf(y.cv)||(x.p.t||"").localeCompare(y.p.t||"")||x.name.localeCompare(y.name));l.forEach((d,i)=>d.ang=-Math.PI/2+2*Math.PI*i/l.length)});
-                  return al=>{const k=.12*Math.max(al,.15);Object.values(by).forEach(l=>{const v=l.filter(d=>vis.get(d.id)!==false&&d.x!==undefined);v.forEach((d,i)=>{const s=byId["S:"+d.st],n=v.length,r=20+Math.sqrt(Math.max(s.cnt??s.total,1))*9.75+n*.75,a=-Math.PI/2+2*Math.PI*i/n;d.vx+=(s.x+r*Math.cos(a)-d.x)*k;d.vy+=(s.y+r*Math.sin(a)-d.y)*k})})}})())
+               .force("collide",d3.forceCollide().radius(d=>nodeRadius(d)+3))
+               .force("ring",(()=>{const by={};nodes.forEach(d=>{if(d.type==="person")(by[d.st]=by[d.st]||[]).push(d)});
+                  Object.values(by).forEach(l=>{l.sort(comparePeople);l.forEach((d,i)=>d.ang=-Math.PI/2+2*Math.PI*i/l.length)});
+                  return al=>{const k=.12*Math.max(al,.15);Object.values(by).forEach(l=>{const v=l.filter(d=>visibility.get(d.id)!==false&&d.x!==undefined);v.forEach((d,i)=>{const s=nodeById["S:"+d.st],n=v.length,r=ringRadius(s,n),a=-Math.PI/2+2*Math.PI*i/n;d.vx+=(s.x+r*Math.cos(a)-d.x)*k;d.vy+=(s.y+r*Math.sin(a)-d.y)*k})})}})())
                .force("x",d3.forceX(0).strength(.03)).force("y",d3.forceY(0).strength(.03))
-               .on("tick",()=>{link.attr("x1",d=>d.source.x).attr("y1",d=>d.source.y).attr("x2",d=>d.target.x).attr("y2",d=>d.target.y);node.attr("transform",d=>`translate(${d.x},${d.y})`)});
+               .on("tick",()=>{linkLines.attr("x1",d=>d.source.x).attr("y1",d=>d.source.y).attr("x2",d=>d.target.x).attr("y2",d=>d.target.y);nodeGroups.attr("transform",d=>`translate(${d.x},${d.y})`)});
 
 // Dragging a dot pins it where you drop it
-               node.call(d3.drag().on("start",(e,d)=>{if(!e.active)sim.alphaTarget(.3).restart();d.fx=d.x;d.fy=d.y})
-                   .on("drag",(e,d)=>{d.fx=e.x;d.fy=e.y}).on("end",(e,d)=>{if(!e.active)sim.alphaTarget(0)}));
+               nodeGroups.call(d3.drag().on("start",(e,d)=>{if(!e.active)simulation.alphaTarget(.3).restart();d.fx=d.x;d.fy=d.y})
+                   .on("drag",(e,d)=>{d.fx=e.x;d.fy=e.y}).on("end",(e,d)=>{if(!e.active)simulation.alphaTarget(0)}));
 
 
 
 // ============ 5. MAP POSITIONS ============
-// Real latitude/longitude per state, projected onto the page. NUDGE spreads the crowded Northeast apart.
-               const GEO={"Alabama":[32.8,-86.8],"Alaska":[64.0,-152.0],"Arizona":[34.2,-111.7],"Arkansas":[34.9,-92.4],"California":[37.2,-119.5],"Colorado":[39.0,-105.5],"Connecticut":[41.6,-72.7],"Delaware":[39.0,-75.5],"District of Columbia":[38.9,-77.0],"Florida":[28.6,-82.4],"Georgia":[32.7,-83.4],"Hawaii":[20.8,-156.3],"Idaho":[44.4,-114.6],"Illinois":[40.0,-89.2],"Indiana":[39.9,-86.3],"Iowa":[42.1,-93.5],"Kansas":[38.5,-98.4],"Kentucky":[37.5,-85.3],"Louisiana":[31.0,-92.0],"Maine":[45.3,-69.2],"Maryland":[39.0,-76.8],"Massachusetts":[42.3,-71.8],"Michigan":[44.3,-85.4],"Minnesota":[46.3,-94.3],"Mississippi":[32.7,-89.7],"Missouri":[38.4,-92.5],"Montana":[47.0,-109.6],"Nebraska":[41.5,-99.8],"Nevada":[39.3,-116.6],"New Hampshire":[43.7,-71.6],"New Jersey":[40.1,-74.7],"New Mexico":[34.4,-106.1],"New York":[42.9,-75.5],"North Carolina":[35.5,-79.4],"North Dakota":[47.5,-100.5],"Ohio":[40.3,-82.8],"Oklahoma":[35.6,-97.5],"Oregon":[43.9,-120.6],"Pennsylvania":[40.9,-77.8],"Rhode Island":[41.7,-71.5],"South Carolina":[33.9,-80.9],"South Dakota":[44.4,-100.2],"Tennessee":[35.8,-86.3],"Texas":[31.5,-99.3],"Utah":[39.3,-111.7],"Vermont":[44.0,-72.7],"Virginia":[37.5,-78.8],"Washington":[47.4,-120.5],"West Virginia":[38.6,-80.6],"Wisconsin":[44.6,-89.9],"Wyoming":[43.0,-107.5],"Puerto Rico":[18.2,-66.5],"U.S. Virgin Islands":[18.3,-64.8]};
-               const PROJ=d3.geoAlbersUsa().scale(2600).translate([0,0]);const PROJ2=d3.geoAlbers().scale(2600).translate([0,0]);
-               const PAC={"Guam":[330,150],"Northern Mariana Islands":[330,70],"American Samoa":[250,260]};
+// Real latitude/longitude per state, projected onto the page. POSITION_NUDGES spreads the crowded Northeast apart.
+               const STATE_LATLON={"Alabama":[32.8,-86.8],"Alaska":[64.0,-152.0],"Arizona":[34.2,-111.7],"Arkansas":[34.9,-92.4],"California":[37.2,-119.5],"Colorado":[39.0,-105.5],"Connecticut":[41.6,-72.7],"Delaware":[39.0,-75.5],"District of Columbia":[38.9,-77.0],"Florida":[28.6,-82.4],"Georgia":[32.7,-83.4],"Hawaii":[20.8,-156.3],"Idaho":[44.4,-114.6],"Illinois":[40.0,-89.2],"Indiana":[39.9,-86.3],"Iowa":[42.1,-93.5],"Kansas":[38.5,-98.4],"Kentucky":[37.5,-85.3],"Louisiana":[31.0,-92.0],"Maine":[45.3,-69.2],"Maryland":[39.0,-76.8],"Massachusetts":[42.3,-71.8],"Michigan":[44.3,-85.4],"Minnesota":[46.3,-94.3],"Mississippi":[32.7,-89.7],"Missouri":[38.4,-92.5],"Montana":[47.0,-109.6],"Nebraska":[41.5,-99.8],"Nevada":[39.3,-116.6],"New Hampshire":[43.7,-71.6],"New Jersey":[40.1,-74.7],"New Mexico":[34.4,-106.1],"New York":[42.9,-75.5],"North Carolina":[35.5,-79.4],"North Dakota":[47.5,-100.5],"Ohio":[40.3,-82.8],"Oklahoma":[35.6,-97.5],"Oregon":[43.9,-120.6],"Pennsylvania":[40.9,-77.8],"Rhode Island":[41.7,-71.5],"South Carolina":[33.9,-80.9],"South Dakota":[44.4,-100.2],"Tennessee":[35.8,-86.3],"Texas":[31.5,-99.3],"Utah":[39.3,-111.7],"Vermont":[44.0,-72.7],"Virginia":[37.5,-78.8],"Washington":[47.4,-120.5],"West Virginia":[38.6,-80.6],"Wisconsin":[44.6,-89.9],"Wyoming":[43.0,-107.5],"Puerto Rico":[18.2,-66.5],"U.S. Virgin Islands":[18.3,-64.8]};
+               const projectionUsa=d3.geoAlbersUsa().scale(2600).translate([0,0]);const projectionConic=d3.geoAlbers().scale(2600).translate([0,0]);
+               const PACIFIC_OFFSETS={"Guam":[330,150],"Northern Mariana Islands":[330,70],"American Samoa":[250,260]};
 
 // geoPos(name) returns the x,y where a state's dot sits
-               function geoPos(name){if(PAC[name]){const h=geoPos("Hawaii");return [h[0]+PAC[name][0]-250,h[1]+PAC[name][1]-20]}
+               function geoPos(name){if(PACIFIC_OFFSETS[name]){const h=geoPos("Hawaii");return [h[0]+PACIFIC_OFFSETS[name][0]-250,h[1]+PACIFIC_OFFSETS[name][1]-20]}
                if(name==="Puerto Rico"||name==="U.S. Virgin Islands"){const f=geoPos("Florida");return [f[0]+(name==="Puerto Rico"?200:330),f[1]+20]}
-               const c=GEO[name];if(!c)return null;let p=PROJ([c[1],c[0]]);if(!p)p=PROJ2([c[1],c[0]]);const n=NUDGE[name]||[0,0];return [p[0]+n[0],p[1]+n[1]]}
-               const NUDGE={"Vermont":[-70,-25],"New Hampshire":[40,-45],"Massachusetts":[50,10],"Connecticut":[-5,55],"Rhode Island":[95,45],"Maine":[55,-45],"New Jersey":[40,15],"Delaware":[50,50],"Maryland":[-30,35],"District of Columbia":[15,80],"West Virginia":[-35,0],"New York":[-30,-15],"Pennsylvania":[-15,5],"Virginia":[10,25],"Ohio":[-20,0]};
+               const c=STATE_LATLON[name];if(!c)return null;let p=projectionUsa([c[1],c[0]]);if(!p)p=projectionConic([c[1],c[0]]);const n=POSITION_NUDGES[name]||[0,0];return [p[0]+n[0],p[1]+n[1]]}
+               const POSITION_NUDGES={"Vermont":[-70,-25],"New Hampshire":[40,-45],"Massachusetts":[50,10],"Connecticut":[-5,55],"Rhode Island":[95,45],"Maine":[55,-45],"New Jersey":[40,15],"Delaware":[50,50],"Maryland":[-30,35],"District of Columbia":[15,80],"West Virginia":[-35,0],"New York":[-30,-15],"Pennsylvania":[-15,5],"Virginia":[10,25],"Ohio":[-20,0]};
+
+// Fix every state dot at its map position (releasePeople also frees the person dots)
+               function pinStatesToMap(releasePeople){nodes.forEach(d=>{if(d.type==="state"){const pos=geoPos(d.name);if(pos){d.fx=d.x=pos[0];d.fy=d.y=pos[1]}}else if(releasePeople){d.fx=d.fy=null}})}
 // state filter / fade
 
 // ============ 6. FILTERS ============
-// F holds the current filter settings (coverage, topics, states, search text); apply() redraws using them.
-               const F={cov:new Set(Object.keys(COL).filter(k=>k!=="Not recorded"&&k!=="Program-based")),topic:new Set(),st:new Set(Object.keys(DATA)),q:""};
-               const CV=c=>c==="Not recorded"||F.cov.has(c);
-               const T=p=>[p.n,p.t,p.c,p.p,p.i,p.pr].join(" ").toLowerCase();
+// filters holds the current filter settings (coverage, topics, states, search text); applyFilters() redraws using them.
+               const filters={cov:new Set(defaultCoverageTypes),topic:new Set(),st:new Set(Object.keys(peopleByState)),q:""};
+               const coverageAllowed=c=>c==="Not recorded"||filters.cov.has(c);
+               const searchableText=p=>[p.n,p.t,p.c,p.p,p.i,p.pr].join(" ").toLowerCase();
 
 // placeRing arranges a state's visible people evenly in a circle around its dot
-               function placeRing(all){const ORD=Object.keys(COL),by={};nodes.forEach(d=>{if(d.type==="person"&&vis.get(d.id)!==false)(by[d.st]=by[d.st]||[]).push(d)});
-               Object.values(by).forEach(l=>{l.sort((x,y)=>ORD.indexOf(x.cv)-ORD.indexOf(y.cv)||(x.p.t||"").localeCompare(y.p.t||"")||x.name.localeCompare(y.name));const s=byId["S:"+l[0].st],n=l.length;if(!isFinite(s.x))return;const r=20+Math.sqrt(Math.max(s.cnt??s.total,1))*9.75+n*.75;l.forEach((d,i)=>{if(all||d._nv){const a=-Math.PI/2+2*Math.PI*i/n;d.x=s.x+r*Math.cos(a);d.y=s.y+r*Math.sin(a);d.vx=d.vy=0}})});nodes.forEach(d=>{d._nv=false})}
-               const vis=new Map();
+               function placeRing(all){const by={};nodes.forEach(d=>{if(d.type==="person"&&visibility.get(d.id)!==false)(by[d.st]=by[d.st]||[]).push(d)});
+               Object.values(by).forEach(l=>{l.sort(comparePeople);const s=nodeById["S:"+l[0].st],n=l.length;if(!isFinite(s.x))return;const r=ringRadius(s,n);l.forEach((d,i)=>{if(all||d._nv){const a=-Math.PI/2+2*Math.PI*i/n;d.x=s.x+r*Math.cos(a);d.y=s.y+r*Math.sin(a);d.vx=d.vy=0}})});nodes.forEach(d=>{d._nv=false})}
+               const visibility=new Map();
+                const visiblePeopleWithTopic=topic=>nodes.filter(d=>d.type==="person"&&visibility.get(d.id)&&d.topics.includes(topic));
 
-// apply(): checks every person against all the filters, then shows, hides or fades each dot and updates the count
-               function apply(){
-                   const q=F.q.toLowerCase();let shown=0,tot=0;const cnt={};
+// applyFilters(): checks every person against all the filters, then shows, hides or fades each dot and updates the count
+               function applyFilters(){
+                   const q=filters.q.toLowerCase();let shown=0,tot=0;const cnt={};
                    nodes.forEach(d=>{
-                      if(d.type==="person"){const iy=inYear(d.p);if(iy)tot++;const ok=iy&&CV(d.cv)&&d.topics.some(t=>F.topic.has(t))&&F.st.has(d.st)&&(!q||T(d.p).includes(q));vis.set(d.id,ok);d._nv=ok&&d._h;d._h=!ok;if(ok){shown++;cnt[d.st]=(cnt[d.st]||0)+1}}
+                      if(d.type==="person"){const iy=inYear(d.p);if(iy)tot++;const ok=iy&&coverageAllowed(d.cv)&&d.topics.some(t=>filters.topic.has(t))&&filters.st.has(d.st)&&(!q||searchableText(d.p).includes(q));visibility.set(d.id,ok);d._nv=ok&&d._h;d._h=!ok;if(ok){shown++;cnt[d.st]=(cnt[d.st]||0)+1}}
                   });
-                   nodes.forEach(d=>{if(d.type==="state"){d.cnt=cnt[d.name]||0;vis.set(d.id,F.st.has(d.name)&&(!q||cnt[d.name]))}});
+                   nodes.forEach(d=>{if(d.type==="state"){d.cnt=cnt[d.name]||0;visibility.set(d.id,filters.st.has(d.name)&&(!q||cnt[d.name]))}});
                    placeRing(false);
-                   node.filter(d=>d.type==="state").select("circle").transition().duration(400).attr("r",R);
-                   lab.filter(d=>d.type==="state").attr("dy",d=>R(d)+11).text(d=>d.cnt?`${d.name} (${d.cnt})`:d.name);
-                   sim.force("link").distance(d=>20+Math.sqrt(Math.max(d.source.cnt??d.source.total,1))*9.75);
-                   sim.force("collide").radius(d=>R(d)+3);
-                   if(!window._first){window._first=1}else sim.alpha(.35).restart();
-                   node.style("opacity",d=>vis.get(d.id)?1:(d.type==="person"&&!CV(d.cv))?0:.07).style("pointer-events",d=>vis.get(d.id)?"all":"none");
-                   link.style("opacity",d=>vis.get(d.source.id)&&vis.get(d.target.id)?1:(d.target.type==="person"&&!CV(d.target.cv))?0:.04);
-                   node.select("circle").attr("stroke",d=>q&&d.type==="person"&&vis.get(d.id)?"#d9822b":"#fff").attr("stroke-width",d=>q&&d.type==="person"&&vis.get(d.id)?3:1.5);
-                   document.getElementById("stat").textContent=`Showing ${shown} of ${tot} people`;labels();
+                   stateGroups.select("circle").transition().duration(400).attr("r",nodeRadius);
+                   stateLabels.attr("dy",d=>nodeRadius(d)+11).text(d=>d.cnt?`${d.name} (${d.cnt})`:d.name);
+                   simulation.force("link").distance(d=>linkDistance(d.source));
+                   simulation.force("collide").radius(d=>nodeRadius(d)+3);
+                   if(!window._first){window._first=1}else simulation.alpha(.35).restart();
+                   nodeGroups.style("opacity",d=>visibility.get(d.id)?1:(d.type==="person"&&!coverageAllowed(d.cv))?0:.07).style("pointer-events",d=>visibility.get(d.id)?"all":"none");
+                   linkLines.style("opacity",d=>visibility.get(d.source.id)&&visibility.get(d.target.id)?1:(d.target.type==="person"&&!coverageAllowed(d.target.cv))?0:.04);
+                   nodeGroups.select("circle").attr("stroke",d=>q&&d.type==="person"&&visibility.get(d.id)?"#d9822b":"#fff").attr("stroke-width",d=>q&&d.type==="person"&&visibility.get(d.id)?3:1.5);
+                   byDomId("stat").textContent=`Showing ${shown} of ${tot} people`;updateLabels();
                }
 
-// labels() shows name labels only when zoomed in far enough
-               function labels(){lab.style("display",d=>{if(!vis.get(d.id))return "none";if(d.type==="state")return K>.9?null:"none";return K>1.3||(F.q&&K>.4)?null:"none"})}
+// updateLabels() shows name labels only when zoomed in far enough
+               function updateLabels(){labelTexts.style("display",d=>{if(!visibility.get(d.id))return "none";if(d.type==="state")return zoomLevel>.9?null:"none";return zoomLevel>1.3||(filters.q&&zoomLevel>.4)?null:"none"})}
 
 // ============ 7. SIDEBAR CONTROLS (Coverage and Topic lists) ============
 // legend + filters UI
-               const cs={};nodes.forEach(d=>{if(d.type==="person")cs[d.cv]=(cs[d.cv]||0)+1});
-               function boxes(el,items,set,color){const root=d3.select(el);items.forEach(([k,n,c])=>{const r=root.append("label").attr("class","row");r.append("input").attr("type","checkbox").property("checked",set.has(k)).on("change",e=>{e.target.checked?set.add(k):set.delete(k);apply()});if(c)r.append("i").style("background",c);r.append("span").text(k);r.append("span").attr("class","n").text(n)})}
-               boxes("#cov",Object.keys(COL).filter(k=>k!=="Not recorded").map(k=>[k,cs[k]||0,COL[k]]),F.cov);
-               d3.selectAll("#cov .row").each(function(){const r=d3.select(this),k=r.select("span").text();r.on("mouseover",()=>{const hit=d=>d.type==="person"&&vis.get(d.id)&&d.cv===k;node.style("opacity",d=>hit(d)?1:d.type==="state"&&vis.get(d.id)?.55:.07);link.style("opacity",l=>hit(l.target)?.9:.03);lab.style("display",d=>hit(d)||d.type==="state"&&vis.get(d.id)?null:"none")}).on("mouseout",()=>apply())});
-               const tc={};nodes.forEach(d=>{if(d.type==="person")d.topics.forEach(t=>tc[t]=(tc[t]||0)+1)});
-               Object.keys(tc).forEach(t=>{if(t!=="Not recorded")F.topic.add(t)});
-               (()=>{const root=d3.select("#titles");Object.entries(tc).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).forEach(([k,n])=>{const r=root.append("div").attr("class","row").style("cursor","pointer").style("padding","3px 4px").style("display","flex").style("align-items","center").style("gap","8px");r.append("input").attr("type","checkbox").property("checked",F.topic.has(k)).on("change",e=>{e.target.checked?F.topic.add(k):F.topic.delete(k);apply()});r.append("span").style("flex","1").text(k);r.append("span").attr("class","n").text(n);
-                   r.on("hl",()=>{HOT=[k];threads();r.style("background","#ece8dc");const hit=d=>d.type==="person"&&vis.get(d.id)&&d.topics.includes(k);
-                      node.style("opacity",d=>hit(d)?1:d.type==="state"&&vis.get(d.id)?.55:.07);node.select("circle").attr("stroke",d=>hit(d)?"#d9822b":"#fff").attr("stroke-width",d=>hit(d)?3:1.5);
-                      link.style("opacity",l=>hit(l.target)?.9:.03);lab.style("display",d=>hit(d)||d.type==="state"&&vis.get(d.id)?null:"none")})
-                   .on("click",e=>{if(e.target.tagName==="INPUT")return;const n=r.node();d3.selectAll("#titles .row").style("box-shadow",null).style("background",null);if(PINROW===n){PINROW=null;HOT=PIN?PIN.topics:null}else{PINROW=n;r.style("box-shadow","inset 3px 0 0 #d9822b")}apply()})})})();
-                   const TCOL={};Object.keys(tc).forEach((t,i)=>TCOL[t]=d3.schemeTableau10[i%10]);
-                   d3.selectAll("#titles .row").each(function(){const r=d3.select(this),k=r.select("span").text();r.insert("i","span").style("background",TCOL[k])});
-                   function bulk(btnId,boxSel,set,all){const b=document.getElementById(btnId);b.onclick=e=>{e.preventDefault();const on=b.textContent==="check all";set.clear();if(on)all().forEach(k=>set.add(k));document.querySelectorAll(boxSel+" input[type=checkbox]").forEach(c=>{c.checked=on});b.textContent=on?"uncheck all":"check all";apply()}}
-                   bulk("cclr","#cov",F.cov,()=>Object.keys(COL).filter(k=>k!=="Not recorded"));bulk("tclr","#titles",F.topic,()=>Object.keys(tc));
+               const coverageCounts={};nodes.forEach(d=>{if(d.type==="person")coverageCounts[d.cv]=(coverageCounts[d.cv]||0)+1});
+               function addToggleRows(containerSelector,rows,selectedSet,color){const container=d3.select(containerSelector);rows.forEach(([label,count,color])=>{const row=container.append("label").attr("class","row");row.append("input").attr("type","checkbox").property("checked",selectedSet.has(label)).on("change",e=>{e.target.checked?selectedSet.add(label):selectedSet.delete(label);applyFilters()});if(color)row.append("i").style("background",color);row.append("span").text(label);row.append("span").attr("class","n").text(count)})}
+               addToggleRows("#cov",listedCoverageTypes.map(k=>[k,coverageCounts[k]||0,COVERAGE_COLORS[k]]),filters.cov);
+               d3.selectAll("#cov .row").each(function(){const r=d3.select(this),k=r.select("span").text();r.on("mouseover",()=>{const hit=d=>d.type==="person"&&visibility.get(d.id)&&d.cv===k;nodeGroups.style("opacity",d=>hit(d)?1:d.type==="state"&&visibility.get(d.id)?.55:.07);linkLines.style("opacity",l=>hit(l.target)?.9:.03);labelTexts.style("display",d=>hit(d)||d.type==="state"&&visibility.get(d.id)?null:"none")}).on("mouseout",()=>applyFilters())});
+               const topicCounts={};nodes.forEach(d=>{if(d.type==="person")d.topics.forEach(t=>topicCounts[t]=(topicCounts[t]||0)+1)});
+                const selectableTopics=()=>Object.keys(topicCounts).filter(t=>t!=="Not recorded");
+               selectableTopics().forEach(t=>filters.topic.add(t));
+               (()=>{const root=d3.select("#titles");Object.entries(topicCounts).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).forEach(([k,n])=>{const r=root.append("div").attr("class","row").style("cursor","pointer").style("padding","3px 4px").style("display","flex").style("align-items","center").style("gap","8px");r.append("input").attr("type","checkbox").property("checked",filters.topic.has(k)).on("change",e=>{e.target.checked?filters.topic.add(k):filters.topic.delete(k);applyFilters()});r.append("span").style("flex","1").text(k);r.append("span").attr("class","n").text(n);
+                   r.on("hl",()=>{highlightedTopics=[k];drawTopicThreads();r.style("background","#ece8dc");const hit=d=>d.type==="person"&&visibility.get(d.id)&&d.topics.includes(k);
+                      nodeGroups.style("opacity",d=>hit(d)?1:d.type==="state"&&visibility.get(d.id)?.55:.07);nodeGroups.select("circle").attr("stroke",d=>hit(d)?"#d9822b":"#fff").attr("stroke-width",d=>hit(d)?3:1.5);
+                      linkLines.style("opacity",l=>hit(l.target)?.9:.03);labelTexts.style("display",d=>hit(d)||d.type==="state"&&visibility.get(d.id)?null:"none")})
+                   .on("click",e=>{if(e.target.tagName==="INPUT")return;const n=r.node();d3.selectAll("#titles .row").style("box-shadow",null).style("background",null);if(pinnedTopicRow===n){pinnedTopicRow=null;highlightedTopics=pinnedPerson?pinnedPerson.topics:null}else{pinnedTopicRow=n;r.style("box-shadow","inset 3px 0 0 #d9822b")}applyFilters()})})})();
+                   const topicColors={};Object.keys(topicCounts).forEach((t,i)=>topicColors[t]=d3.schemeTableau10[i%10]);
+                   d3.selectAll("#titles .row").each(function(){const r=d3.select(this),k=r.select("span").text();r.insert("i","span").style("background",topicColors[k])});
+                   function wireBulkToggle(linkId,listSelector,selectedSet,allValues){const linkEl=byDomId(linkId);linkEl.onclick=e=>{e.preventDefault();const turnOn=linkEl.textContent==="check all";selectedSet.clear();if(turnOn)allValues().forEach(k=>selectedSet.add(k));document.querySelectorAll(listSelector+" input[type=checkbox]").forEach(c=>{c.checked=turnOn});linkEl.textContent=turnOn?"uncheck all":"check all";applyFilters()}}
+                   wireBulkToggle("cclr","#cov",filters.cov,()=>listedCoverageTypes);wireBulkToggle("tclr","#titles",filters.topic,()=>Object.keys(topicCounts));
 
 // ============ 8. TOPIC CONNECTION LINES AND STATE OUTLINES ============
-                   const tgrp=g.insert("g",":first-child").style("pointer-events","none");
+                   const threadLayer=graphLayer.insert("g",":first-child").style("pointer-events","none");
                    const SHAPES_URL="https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer/0/query?where=1%3D1&outFields=BASENAME&outSR=4326&maxAllowableOffset=0.02&geometryPrecision=3&f=geojson";
-                   const shp=g.insert("g",":first-child").style("pointer-events","none");
-                   fetch(SHAPES_URL).then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}).then(j=>{if(!j.features)throw new Error(JSON.stringify(j).slice(0,200));const rv=r=>r.slice().reverse(),P=d3.geoPath(PROJ).digits(1);j.features.forEach(f=>{const q=f.geometry;if(!q)return;if(q.type==="Polygon")q.coordinates=q.coordinates.map(rv);else if(q.type==="MultiPolygon")q.coordinates=q.coordinates.map(m=>m.map(rv))});shp.selectAll("path").data(j.features).join("path").attr("d",P).attr("fill","#e8ece4").attr("stroke","#d3dad1").attr("stroke-width",.8)}).catch(e=>console.error("State outlines failed to load from Census TIGERweb:",e));
+                   const outlineLayer=graphLayer.insert("g",":first-child").style("pointer-events","none");
+                   fetch(SHAPES_URL).then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}).then(j=>{if(!j.features)throw new Error(JSON.stringify(j).slice(0,200));const rv=r=>r.slice().reverse(),P=d3.geoPath(projectionUsa).digits(1);j.features.forEach(f=>{const q=f.geometry;if(!q)return;if(q.type==="Polygon")q.coordinates=q.coordinates.map(rv);else if(q.type==="MultiPolygon")q.coordinates=q.coordinates.map(m=>m.map(rv))});outlineLayer.selectAll("path").data(j.features).join("path").attr("d",P).attr("fill","#e8ece4").attr("stroke","#d3dad1").attr("stroke-width",.8)}).catch(e=>console.error("State outlines failed to load from Census TIGERweb:",e));
 
 // Which person or topic is currently highlighted / pinned / showing in the popup
-                   let HOT=null,PIN=null,HOVT=null,PINROW=null,SHOWN=null;
+                   let highlightedTopics=null,pinnedPerson=null,pinnedTopicRow=null,openPopupItem=null;
 
-// hl(person) fades everything except that person, their state and people who share a topic
-                   function hl(d){node.style("opacity",x=>vis.get(x.id)&&(x===d||x.id==="S:"+d.st||(x.type==="person"&&x.topics.some(t=>t!=="Not recorded"&&d.topics.includes(t))))?1:.12)}
+// highlightPerson(person) fades everything except that person, their state and people who share a topic
+                   function highlightPerson(d){nodeGroups.style("opacity",x=>visibility.get(x.id)&&(x===d||x.id==="S:"+d.st||(x.type==="person"&&x.topics.some(t=>t!=="Not recorded"&&d.topics.includes(t))))?1:.12)}
 
-// threads() draws a line from each highlighted person to a diamond hub for each of their topics
-                   function threads(){const E=[],H=[];Object.keys(tc).forEach(t=>{if(!F.topic.has(t))return;const ps=nodes.filter(d=>d.type==="person"&&vis.get(d.id)&&d.topics.includes(t));if(t==="Not recorded"||!HOT||!HOT.includes(t)||ps.length<2)return;const h=hubs[t];if(!h.init)return;H.push(h);ps.forEach(p=>E.push({t,cx:h.x,cy:h.y,p}))});
-                   tgrp.selectAll("line").data(E).join("line").attr("stroke",d=>TCOL[d.t]).attr("stroke-width",2).attr("opacity",.3).attr("x1",d=>d.cx).attr("y1",d=>d.cy).attr("x2",d=>d.p.x).attr("y2",d=>d.p.y);
-                   tgrp.selectAll("path").data(H).join("path").attr("d",d3.symbol(d3.symbolDiamond,150)()).attr("transform",d=>`translate(${d.x},${d.y})`).attr("fill",d=>TCOL[d.t]).attr("stroke","#fff").attr("stroke-width",1.5);
-                   tgrp.selectAll("text").data(H).join("text").attr("class","lab").attr("x",d=>d.x).attr("y",d=>d.y-12).attr("text-anchor","middle").attr("fill",d=>TCOL[d.t]).text(d=>d.t)}
+// drawTopicThreads() draws a line from each highlighted person to a diamond hub for each of their topics
+                   function drawTopicThreads(){const E=[],H=[];Object.keys(topicCounts).forEach(t=>{if(!filters.topic.has(t))return;const ps=visiblePeopleWithTopic(t);if(t==="Not recorded"||!highlightedTopics||!highlightedTopics.includes(t)||ps.length<2)return;const h=topicHubs[t];if(!h.init)return;H.push(h);ps.forEach(p=>E.push({t,cx:h.x,cy:h.y,p}))});
+                   threadLayer.selectAll("line").data(E).join("line").attr("stroke",d=>topicColors[d.t]).attr("stroke-width",2).attr("opacity",.3).attr("x1",d=>d.cx).attr("y1",d=>d.cy).attr("x2",d=>d.p.x).attr("y2",d=>d.p.y);
+                   threadLayer.selectAll("path").data(H).join("path").attr("d",d3.symbol(d3.symbolDiamond,150)()).attr("transform",d=>`translate(${d.x},${d.y})`).attr("fill",d=>topicColors[d.t]).attr("stroke","#fff").attr("stroke-width",1.5);
+                   threadLayer.selectAll("text").data(H).join("text").attr("class","lab").attr("x",d=>d.x).attr("y",d=>d.y-12).attr("text-anchor","middle").attr("fill",d=>topicColors[d.t]).text(d=>d.t)}
 
 // Each topic hub drifts to the average position of the people who share that topic
-                   const hubs={};Object.keys(tc).forEach(t=>hubs[t]={t,x:0,y:0,vx:0,vy:0,init:0});
-                   function hubForce(alpha){const act=[];Object.keys(tc).forEach(t=>{if(!F.topic.has(t))return;const ps=nodes.filter(d=>d.type==="person"&&vis.get(d.id)&&d.topics.includes(t));if(t==="Not recorded"||ps.length<2||!ps.every(p=>isFinite(p.x)))return;const h=hubs[t],cx=d3.mean(ps,d=>d.x),cy=d3.mean(ps,d=>d.y);if(!h.init){h.x=cx;h.y=cy;h.init=1}h.vx+=(cx-h.x)*.03;h.vy+=(cy-h.y)*.03;act.push([h,ps])});
+                   const topicHubs={};Object.keys(topicCounts).forEach(t=>topicHubs[t]={t,x:0,y:0,vx:0,vy:0,init:0});
+                   function hubForce(alpha){const act=[];Object.keys(topicCounts).forEach(t=>{if(!filters.topic.has(t))return;const ps=visiblePeopleWithTopic(t);if(t==="Not recorded"||ps.length<2||!ps.every(p=>isFinite(p.x)))return;const h=topicHubs[t],cx=d3.mean(ps,d=>d.x),cy=d3.mean(ps,d=>d.y);if(!h.init){h.x=cx;h.y=cy;h.init=1}h.vx+=(cx-h.x)*.03;h.vy+=(cy-h.y)*.03;act.push([h,ps])});
                    for(let i=0;i<act.length;i++)for(let j=i+1;j<act.length;j++){const a=act[i][0],b=act[j][0],dx=a.x-b.x,dy=a.y-b.y,d=Math.sqrt(dx*dx+dy*dy)||1;if(d<300){const f=(300-d)*.004;a.vx+=dx/d*f;a.vy+=dy/d*f;b.vx-=dx/d*f;b.vy-=dy/d*f}}
                        act.forEach(([h,ps])=>{h.vx*=.8;h.vy*=.8;h.x+=h.vx;h.y+=h.vy;ps.forEach(p=>{p.vx+=(h.x-p.x)*.004*alpha;p.vy+=(h.y-p.y)*.004*alpha})})}
-                   sim.force("hubs",hubForce);
+                   simulation.force("hubs",hubForce);
 
-// Wrap apply() so every filter change also refreshes the lines, highlight and open state popup
-                   const _ap=apply;apply=function(){_ap();threads();if(PIN&&vis.get(PIN.id))hl(PIN);{if(PINROW)PINROW.dispatchEvent(new Event("hl"))}{const pn=document.getElementById("panel");if(SHOWN&&SHOWN.type==="state"&&pn.style.display==="block")show(SHOWN)}};
-                   sim.on("tick.threads",threads);
-                   node.on("mouseover.thr",(e,d)=>{if(d.type!=="person")return;HOT=d.topics;threads();hl(d)}).on("mouseout.thr",()=>{if(PIN){HOT=PIN.topics;threads();hl(PIN)}else{HOT=null;threads()}}).on("click.thr",(e,d)=>{if(e.defaultPrevented||d.type!=="person")return;PIN=d;HOT=d.topics;threads();hl(d)});
-                   svg.on("click.thr",e=>{if(e.target===svg.node()){PIN=null;HOT=null;threads();apply()}});threads();
+// Wrap applyFilters() so every filter change also refreshes the lines, highlight and open state popup
+                   const originalApply=applyFilters;applyFilters=function(){originalApply();drawTopicThreads();if(pinnedPerson&&visibility.get(pinnedPerson.id))highlightPerson(pinnedPerson);{if(pinnedTopicRow)pinnedTopicRow.dispatchEvent(new Event("hl"))}{const pn=byDomId("panel");if(openPopupItem&&openPopupItem.type==="state"&&pn.style.display==="block")showPopup(openPopupItem)}};
+                   simulation.on("tick.threads",drawTopicThreads);
+                   nodeGroups.on("mouseover.thr",(e,d)=>{if(d.type!=="person")return;highlightedTopics=d.topics;drawTopicThreads();highlightPerson(d)}).on("mouseout.thr",()=>{if(pinnedPerson){highlightedTopics=pinnedPerson.topics;drawTopicThreads();highlightPerson(pinnedPerson)}else{highlightedTopics=null;drawTopicThreads()}}).on("click.thr",(e,d)=>{if(e.defaultPrevented||d.type!=="person")return;pinnedPerson=d;highlightedTopics=d.topics;drawTopicThreads();highlightPerson(d)});
+                   svg.on("click.thr",e=>{if(e.target===svg.node()){pinnedPerson=null;highlightedTopics=null;drawTopicThreads();applyFilters()}});drawTopicThreads();
 
 // ============ 9. YEAR SLIDER AND PLAY BUTTON ============
-                   {const y1=document.getElementById("yr0"),yr=document.getElementById("yr"),yl=document.getElementById("yrl"),sub=()=>{document.getElementById("sub").textContent=`${Object.keys(DATA).length} states · ${nodes.filter(d=>d.type==="person"&&inYear(d.p)).length} people`},lab=()=>{yl.textContent=(YFROM===YTO?"In service in "+YTO:"In service between "+YFROM+" and "+YTO)+" (people without dates always show)";document.getElementById("yv").textContent=YFROM===YTO?YTO:YFROM+"\u2013"+YTO;const mx=new Date().getFullYear(),f=document.getElementById("fill");f.style.left=(YFROM-2000)/(mx-2000)*100+"%";f.style.width=(YTO-YFROM)/(mx-2000)*100+"%";y1.style.zIndex=YFROM>2000+(mx-2000)/2?3:1};y1.min=yr.min=2000;y1.max=yr.max=new Date().getFullYear();y1.value=YFROM;yr.value=YTO;lab();y1.oninput=()=>{YFROM=+y1.value;if(YFROM>YTO){YTO=YFROM;yr.value=YTO}lab();sub();apply()};yr.oninput=()=>{YTO=+yr.value;if(YTO<YFROM){YFROM=YTO;y1.value=YFROM}lab();sub();apply()};setTimeout(sub,0);let timer=null;const pb=document.getElementById("play"),idle="\u25B6 Play by year",stop=()=>{if(timer){clearInterval(timer);timer=null}pb.textContent=idle},set=(a,b)=>{YFROM=a;YTO=b;y1.value=a;yr.value=b;lab();sub();apply()};y1.addEventListener("input",stop);yr.addEventListener("input",stop);pb.onclick=()=>{if(timer){stop();return}const m=new Date().getFullYear();let y=(YFROM===YTO&&YTO<m)?YTO:2000;set(y,y);pb.textContent="\u275A\u275A Pause";const go=()=>{clearInterval(timer);timer=setInterval(()=>{if(y>=m){stop();return}y++;set(y,y)},375/+document.querySelector("input[name=spd]:checked").value)};go()};document.querySelectorAll("input[name=spd]").forEach(r=>r.onchange=()=>{if(timer){clearInterval(timer);pb.click();pb.click()}});window.yearReset=()=>{stop();document.querySelector("input[name=spd][value='1']").checked=true;const c=new Date().getFullYear();set(c,c)}}
-                   document.getElementById("sub").textContent=`${Object.keys(DATA).length} states · ${nodes.filter(d=>d.type==="person").length} people`;
+                   {const y1=byDomId("yr0"),yr=byDomId("yr"),yl=byDomId("yrl"),sub=()=>{byDomId("sub").textContent=`${Object.keys(peopleByState).length} states · ${nodes.filter(d=>d.type==="person"&&inYear(d.p)).length} people`},lab=()=>{yl.textContent=(yearFrom===yearTo?"In service in "+yearTo:"In service between "+yearFrom+" and "+yearTo)+" (people without dates always show)";byDomId("yv").textContent=yearFrom===yearTo?yearTo:yearFrom+"\u2013"+yearTo;const mx=CURRENT_YEAR,f=byDomId("fill");f.style.left=(yearFrom-2000)/(mx-2000)*100+"%";f.style.width=(yearTo-yearFrom)/(mx-2000)*100+"%";y1.style.zIndex=yearFrom>2000+(mx-2000)/2?3:1};y1.min=yr.min=2000;y1.max=yr.max=CURRENT_YEAR;y1.value=yearFrom;yr.value=yearTo;lab();y1.oninput=()=>{yearFrom=+y1.value;if(yearFrom>yearTo){yearTo=yearFrom;yr.value=yearTo}lab();sub();applyFilters()};yr.oninput=()=>{yearTo=+yr.value;if(yearTo<yearFrom){yearFrom=yearTo;y1.value=yearFrom}lab();sub();applyFilters()};setTimeout(sub,0);let timer=null;const pb=byDomId("play"),idle="\u25B6 Play by year",stop=()=>{if(timer){clearInterval(timer);timer=null}pb.textContent=idle},set=(a,b)=>{yearFrom=a;yearTo=b;y1.value=a;yr.value=b;lab();sub();applyFilters()};y1.addEventListener("input",stop);yr.addEventListener("input",stop);pb.onclick=()=>{if(timer){stop();return}const m=CURRENT_YEAR;let y=(yearFrom===yearTo&&yearTo<m)?yearTo:2000;set(y,y);pb.textContent="\u275A\u275A Pause";const go=()=>{clearInterval(timer);timer=setInterval(()=>{if(y>=m){stop();return}y++;set(y,y)},375/+document.querySelector("input[name=spd]:checked").value)};go()};document.querySelectorAll("input[name=spd]").forEach(r=>r.onchange=()=>{if(timer){clearInterval(timer);pb.click();pb.click()}});window.yearReset=()=>{stop();document.querySelector("input[name=spd][value='1']").checked=true;const c=CURRENT_YEAR;set(c,c)}}
+                   byDomId("sub").textContent=`${Object.keys(peopleByState).length} states · ${nodes.filter(d=>d.type==="person").length} people`;
 
 // ============ 10. SEARCH BOX AND RESET ============
-                   document.getElementById("q").oninput=e=>{F.q=e.target.value.trim();apply()};document.getElementById("qx").onclick=()=>{const i=document.getElementById("q");i.value="";F.q="";apply();i.focus()};
-                   document.getElementById("reset").onclick=()=>{F.q="";document.getElementById("q").value="";F.cov.clear();F.topic.clear();document.querySelectorAll("#side input[type=checkbox]").forEach(c=>{c.checked=!/^\s*(Not recorded|Program-based)/.test(c.parentNode.textContent)});Object.keys(COL).forEach(k=>{if(k!=="Not recorded"&&k!=="Program-based")F.cov.add(k)});Object.keys(tc).forEach(k=>{if(k!=="Not recorded")F.topic.add(k)});Object.keys(DATA).forEach(k=>F.st.add(k));["cclr","tclr"].forEach(i=>{document.getElementById(i).textContent="uncheck all"});window.yearReset();PIN=null;HOT=null;PINROW=null;HOVT=null;d3.selectAll("#titles .row").style("box-shadow",null).style("background",null);document.getElementById("panel").style.display="none";nodes.forEach(d=>{if(d.type==="state"){const p=geoPos(d.name);if(p){d.fx=d.x=p[0];d.fy=d.y=p[1]}}else{d.fx=d.fy=null}});apply();placeRing(true);nodes.forEach(d=>{d.vx=d.vy=0;if(d.type==="person"&&!vis.get(d.id)){const s=byId["S:"+d.st];d.x=s.x;d.y=s.y}});sim.alpha(.5).restart();fit()};
+                   byDomId("q").oninput=e=>{filters.q=e.target.value.trim();applyFilters()};byDomId("qx").onclick=()=>{const i=byDomId("q");i.value="";filters.q="";applyFilters();i.focus()};
+                   byDomId("reset").onclick=()=>{filters.q="";byDomId("q").value="";filters.cov.clear();filters.topic.clear();document.querySelectorAll("#side input[type=checkbox]").forEach(c=>{c.checked=!/^\s*(Not recorded|Program-based)/.test(c.parentNode.textContent)});defaultCoverageTypes.forEach(k=>filters.cov.add(k));selectableTopics().forEach(k=>filters.topic.add(k));Object.keys(peopleByState).forEach(k=>filters.st.add(k));["cclr","tclr"].forEach(i=>{byDomId(i).textContent="uncheck all"});window.yearReset();pinnedPerson=null;highlightedTopics=null;pinnedTopicRow=null;d3.selectAll("#titles .row").style("box-shadow",null).style("background",null);closePopup();pinStatesToMap(true);applyFilters();placeRing(true);nodes.forEach(d=>{d.vx=d.vy=0;if(d.type==="person"&&!visibility.get(d.id)){const s=nodeById["S:"+d.st];d.x=s.x;d.y=s.y}});simulation.alpha(.5).restart();zoomToFit()};
 
 // ============ 11. HOVER TOOLTIP AND CLICK POPUP ============
 // hover + click
-                   const tip=document.getElementById("tip");
-                   const nb=new Map();links.forEach(l=>{const a=l.source.id,b=l.target.id;(nb.get(a)||nb.set(a,new Set()).get(a)).add(b);(nb.get(b)||nb.set(b,new Set()).get(b)).add(a)});
-                   node.on("mouseover",(e,d)=>{tip.style.display="block";tip.innerHTML=d.type==="state"?(()=>{const ps=(DATA[d.name]||[]).filter(inYear);return `<b>${esc(d.name)} · ${ps.length} people</b>`+ps.slice(0,14).map(p=>`<div style="margin-top:4px">${esc(p.n)}${p.t?`<div style="opacity:.7">${esc(p.t)}</div>`:""}</div>`).join("")+(ps.length>14?`<div style="margin-top:4px;opacity:.7">+${ps.length-14} more · click for all</div>`:"")})():`<b>${esc(d.name)}</b>
-<br>${esc(d.p.t||"Title not recorded")}<br>
-                    <span style="opacity:.7">${esc(d.cv)}</span>`;
-                    const s=nb.get(d.id)||new Set();node.style("opacity",x=>vis.get(x.id)&&(x===d||s.has(x.id))?1:.12);link.style("opacity",l=>l.source===d||l.target===d?1:.05)})
-                   .on("mousemove",e=>{tip.style.left=e.clientX+14+"px";tip.style.top=Math.max(8,Math.min(e.clientY+14,innerHeight-tip.offsetHeight-8))+"px"})
-                   .on("mouseout",()=>{tip.style.display="none";apply()})
-                   .on("click",(e,d)=>{if(e.defaultPrevented)return;show(d)});
-                   svg.on("click",e=>{if(e.target===svg.node())document.getElementById("panel").style.display="none"});
+                   const tooltip=byDomId("tip");
+                   const neighbors=new Map();links.forEach(l=>{const a=l.source.id,b=l.target.id;(neighbors.get(a)||neighbors.set(a,new Set()).get(a)).add(b);(neighbors.get(b)||neighbors.set(b,new Set()).get(b)).add(a)});
+                   nodeGroups.on("mouseover",(e,d)=>{tooltip.style.display="block";tooltip.innerHTML=d.type==="state"?(()=>{const ps=(peopleByState[d.name]||[]).filter(inYear);return `<b>${escapeHtml(d.name)} · ${ps.length} people</b>`+ps.slice(0,14).map(p=>`<div style="margin-top:4px">${escapeHtml(p.n)}${p.t?`<div style="opacity:.7">${escapeHtml(p.t)}</div>`:""}</div>`).join("")+(ps.length>14?`<div style="margin-top:4px;opacity:.7">+${ps.length-14} more · click for all</div>`:"")})():`<b>${escapeHtml(d.name)}</b>
+<br>${escapeHtml(d.p.t||"Title not recorded")}<br>
+                    <span style="opacity:.7">${escapeHtml(d.cv)}</span>`;
+                    const s=neighbors.get(d.id)||new Set();nodeGroups.style("opacity",x=>visibility.get(x.id)&&(x===d||s.has(x.id))?1:.12);linkLines.style("opacity",l=>l.source===d||l.target===d?1:.05)})
+                   .on("mousemove",e=>{tooltip.style.left=e.clientX+14+"px";tooltip.style.top=Math.max(8,Math.min(e.clientY+14,innerHeight-tooltip.offsetHeight-8))+"px"})
+                   .on("mouseout",()=>{tooltip.style.display="none";applyFilters()})
+                   .on("click",(e,d)=>{if(e.defaultPrevented)return;showPopup(d)});
+                   svg.on("click",e=>{if(e.target===svg.node())closePopup()});
 
-// show(d) fills the popup for a clicked person or state
-                   function show(d){SHOWN=d;
-                   const el=document.getElementById("panel");el.style.display="block";
-                   const f=(k,v)=>v?`<dt>${k}</dt>
-                   <dd>${esc(v)}</dd>`:"";
-                   if(d.type==="state"){const ps=DATA[d.name].filter(inYear);el.innerHTML=`<span class="x" onclick="this.parentNode.style.display='none'">✕</span>
- <h2>${esc(d.name)}</h2>
-                   <div class="sub">${ps.length?ps.length+" people listed":"No staff found yet"}</div>`+ps.map(p=>`<div style="margin-top:6px">${esc(p.n)}${p.t?`<div style="font-size:12px;color:var(--mute)">${esc(p.t)}</div>`:""}</div>`).join("");return}
-                   const p=d.p;el.innerHTML=`<span class="x" onclick="this.parentNode.style.display='none'">✕</span>
- <h2>${esc(p.n)}</h2>
-<div class="sub">${esc(d.st)}</div>
+// showPopup(d) fills the popup for a clicked person or state
+                   function showPopup(d){openPopupItem=d;
+                   const popupEl=byDomId("panel");popupEl.style.display="block";
+                   const fieldHtml=(k,v)=>v?`<dt>${k}</dt>
+                   <dd>${escapeHtml(v)}</dd>`:"";
+                   if(d.type==="state"){const ps=peopleByState[d.name].filter(inYear);popupEl.innerHTML=`<span class="x" onclick="this.parentNode.style.display='none'">✕</span>
+ <h2>${escapeHtml(d.name)}</h2>
+                   <div class="sub">${ps.length?ps.length+" people listed":"No staff found yet"}</div>`+ps.map(p=>`<div style="margin-top:6px">${escapeHtml(p.n)}${p.t?`<div style="font-size:12px;color:var(--mute)">${escapeHtml(p.t)}</div>`:""}</div>`).join("");return}
+                   const p=d.p;popupEl.innerHTML=`<span class="x" onclick="this.parentNode.style.display='none'">✕</span>
+ <h2>${escapeHtml(p.n)}</h2>
+<div class="sub">${escapeHtml(d.st)}</div>
                    <dl>`+
-                   f("Title",p.t)+f("Program area",p.p)+f("Interest areas",p.i)+f("Programs",p.pr)+f("Coverage",p.g||p.cv)+f("Institution",p.c)+f("Unit",p.u)+(p.e?`<dt>Email</dt>
+                   fieldHtml("Title",p.t)+fieldHtml("Program area",p.p)+fieldHtml("Interest areas",p.i)+fieldHtml("Programs",p.pr)+fieldHtml("Coverage",p.g||p.cv)+fieldHtml("Institution",p.c)+fieldHtml("Unit",p.u)+(p.e?`<dt>Email</dt>
  <dd>
-<a href="mailto:${esc(p.e)}">${esc(p.e)}</a>
-               </dd>`:"")+f("Phone",p.ph)+`</dl>`;
+<a href="mailto:${escapeHtml(p.e)}">${escapeHtml(p.e)}</a>
+               </dd>`:"")+fieldHtml("Phone",p.ph)+`</dl>`;
                }
 
 // ============ 12. ZOOM TO FIT, THEN START ============
-// fit() zooms the view so every state is visible
-               function fit(now,names){const st=nodes.filter(d=>d.type==="state"&&(!names||names.has(d.name))),P=100,x0=d3.min(st,d=>d.x)-P,x1=d3.max(st,d=>d.x)+P,y0=d3.min(st,d=>d.y)-P,y1=d3.max(st,d=>d.y)+P;const w=W()-300,h=H();const k=Math.min(3.5,.92*Math.min(w/(x1-x0||1),h/(y1-y0||1)));
+// zoomToFit() zooms the view so every state is visible
+               function zoomToFit(now,names){const stateNodes=nodes.filter(d=>d.type==="state"&&(!names||names.has(d.name))),padding=100,x0=d3.min(stateNodes,d=>d.x)-padding,x1=d3.max(stateNodes,d=>d.x)+padding,y0=d3.min(stateNodes,d=>d.y)-padding,y1=d3.max(stateNodes,d=>d.y)+padding;const w=viewWidth()-300,h=viewHeight();const k=Math.min(3.5,.92*Math.min(w/(x1-x0||1),h/(y1-y0||1)));
                (now?svg:svg.transition().duration(600)).call(zoom.transform,d3.zoomIdentity.translate(300+w/2-k*(x0+x1)/2,h/2-k*(y0+y1)/2).scale(k))}
 
 // First draw: place states on the map, arrange rings, start the simulation
-               apply();nodes.forEach(d=>{if(d.type==="state"){const p=geoPos(d.name);if(p){d.fx=d.x=p[0];d.fy=d.y=p[1]}}});placeRing(true);sim.force("x").strength(0);sim.force("y").strength(0);sim.force("charge").strength(d=>d.type==="state"?-30:-40);sim.alpha(1).restart();fit(true);
+               applyFilters();pinStatesToMap(false);placeRing(true);simulation.force("x").strength(0);simulation.force("y").strength(0);simulation.force("charge").strength(d=>d.type==="state"?-30:-40);simulation.alpha(1).restart();zoomToFit(true);
            }
        </script>
    </body>
