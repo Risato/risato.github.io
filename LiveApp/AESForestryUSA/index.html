@@ -226,6 +226,7 @@ const byDomId=id=>document.getElementById(id);
                function placeRing(all){const by={};nodes.forEach(d=>{if(d.type==="person"&&visibility.get(d.id)!==false)(by[d.st]=by[d.st]||[]).push(d)});
                Object.values(by).forEach(l=>{l.sort(comparePeople);const s=nodeById["S:"+l[0].st],n=l.length;if(!isFinite(s.x))return;const r=ringRadius(s,n);l.forEach((d,i)=>{if(all||d._nv){const a=-Math.PI/2+2*Math.PI*i/n;d.x=s.x+r*Math.cos(a);d.y=s.y+r*Math.sin(a);d.vx=d.vy=0}})});nodes.forEach(d=>{d._nv=false})}
                const visibility=new Map();
+                const visiblePeopleOfState=stateName=>nodes.filter(d=>d.type==="person"&&d.st===stateName&&visibility.get(d.id)).map(d=>d.p);   // what is currently shown on the map for a state
                 const visiblePeopleWithTopic=topic=>nodes.filter(d=>d.type==="person"&&visibility.get(d.id)&&d.topics.includes(topic));
 
 // applyFilters(): checks every person against all the filters, then shows, hides or fades each dot and updates the count
@@ -312,7 +313,7 @@ const byDomId=id=>document.getElementById(id);
 // hover + click
                    const tooltip=byDomId("tip");
                    const neighbors=new Map();links.forEach(l=>{const a=l.source.id,b=l.target.id;(neighbors.get(a)||neighbors.set(a,new Set()).get(a)).add(b);(neighbors.get(b)||neighbors.set(b,new Set()).get(b)).add(a)});
-                   nodeGroups.on("mouseover",(e,d)=>{tooltip.style.display="block";tooltip.innerHTML=d.type==="state"?(()=>{const ps=(peopleByState[d.name]||[]).filter(inYear);return `<b>${escapeHtml(d.name)} · ${ps.length} people</b>`+ps.slice(0,14).map(p=>`<div style="margin-top:4px">${escapeHtml(p.n)}${p.t?`<div style="opacity:.7">${escapeHtml(p.t)}</div>`:""}</div>`).join("")+(ps.length>14?`<div style="margin-top:4px;opacity:.7">+${ps.length-14} more · click for all</div>`:"")})():`<b>${escapeHtml(d.name)}</b>
+                   nodeGroups.on("mouseover",(e,d)=>{tooltip.style.display="block";tooltip.innerHTML=d.type==="state"?(()=>{const ps=visiblePeopleOfState(d.name);return `<b>${escapeHtml(d.name)} · ${ps.length} people</b>`+ps.slice(0,14).map(p=>`<div style="margin-top:4px">${escapeHtml(p.n)}${p.t?`<div style="opacity:.7">${escapeHtml(p.t)}</div>`:""}</div>`).join("")+(ps.length>14?`<div style="margin-top:4px;opacity:.7">+${ps.length-14} more · click for all</div>`:"")})():`<b>${escapeHtml(d.name)}</b>
 <br>${escapeHtml(d.p.t||"Title not recorded")}<br>
                     <span style="opacity:.7">${escapeHtml(d.cv)}</span>`;
                     const s=neighbors.get(d.id)||new Set();nodeGroups.style("opacity",x=>visibility.get(x.id)&&(x===d||s.has(x.id))?1:.12);linkLines.style("opacity",l=>l.source===d||l.target===d?1:.05)})
@@ -326,9 +327,9 @@ const byDomId=id=>document.getElementById(id);
                    const popupEl=byDomId("panel");popupEl.style.display="block";
                    const fieldHtml=(k,v)=>v?`<dt>${k}</dt>
                    <dd>${escapeHtml(v)}</dd>`:"";
-                   if(d.type==="state"){const ps=peopleByState[d.name].filter(inYear);popupEl.innerHTML=`<span class="x" onclick="this.parentNode.style.display='none'">✕</span>
+                   if(d.type==="state"){const ps=visiblePeopleOfState(d.name);popupEl.innerHTML=`<span class="x" onclick="this.parentNode.style.display='none'">✕</span>
  <h2>${escapeHtml(d.name)}</h2>
-                   <div class="sub">${ps.length?ps.length+" people listed":"No staff found yet"}</div>`+ps.map(p=>`<div style="margin-top:6px">${escapeHtml(p.n)}${p.t?`<div style="font-size:12px;color:var(--mute)">${escapeHtml(p.t)}</div>`:""}</div>`).join("");return}
+                   <div class="sub">${ps.length?ps.length+" people listed":"No people match the current filters"}</div>`+ps.map(p=>`<div style="margin-top:6px">${escapeHtml(p.n)}${p.t?`<div style="font-size:12px;color:var(--mute)">${escapeHtml(p.t)}</div>`:""}</div>`).join("");return}
                    const p=d.p;popupEl.innerHTML=`<span class="x" onclick="this.parentNode.style.display='none'">✕</span>
  <h2>${escapeHtml(p.n)}</h2>
 <div class="sub">${escapeHtml(d.st)}</div>
